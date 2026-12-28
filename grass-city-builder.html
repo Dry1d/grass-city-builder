@@ -1,0 +1,2593 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Город в траве — от первого лица</title>
+  <style>
+    :root {
+      --ink: #3b2f2a;
+      --muted: #6b5748;
+      --panel: #fffaf2;
+      --border: #d9c9b0;
+      --wood: #b98a5a;
+      --green: #6f9c53;
+      --gold: #d39b2c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #6fa851;
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      background: rgba(255, 250, 242, 0.93);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 6px 20px rgba(40, 55, 30, 0.18);
+      pointer-events: none;
+      font-size: 12.5px;
+      min-width: 224px;
+    }
+    #hud .title { font-size: 14px; font-weight: bold; color: #5a463d; margin-bottom: 6px; }
+    #hud .line { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); padding: 2px 0; }
+    #hud .line b { color: var(--ink); }
+    kbd {
+      display: inline-block;
+      background: rgba(59, 47, 42, 0.1);
+      border: 1px solid rgba(59, 47, 42, 0.22);
+      border-radius: 5px;
+      padding: 0 5px;
+      font: inherit;
+      font-weight: bold;
+      color: var(--ink);
+    }
+
+    #stats {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .stat-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .stat {
+      background: rgba(255, 250, 242, 0.93);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 12px;
+      box-shadow: 0 6px 18px rgba(40, 55, 30, 0.15);
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .stat .v { font-weight: bold; font-size: 15px; margin-left: 4px; }
+    .stat.coins .v { color: #b67c12; }
+    .stat.cities .v { color: #4f7a3a; }
+    .stat.pop .v { color: #8c5b3c; }
+    button.small {
+      border: 2px solid var(--border);
+      background: rgba(255, 250, 242, 0.93);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(40, 55, 30, 0.12);
+    }
+    button.small:hover { filter: brightness(1.04); }
+
+    #mission {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 250, 242, 0.93);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 14px;
+      box-shadow: 0 6px 18px rgba(40, 55, 30, 0.15);
+      text-align: center;
+      pointer-events: none;
+      min-width: 240px;
+      max-width: 42vw;
+      font-size: 13px;
+    }
+    #mission .compass-line { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    #compassArrow {
+      display: inline-block;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--green);
+      transition: transform 0.08s linear;
+    }
+    #progressWrap {
+      height: 6px;
+      background: #e6dcc8;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    #progressBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #7aab59, #b7cf63);
+      border-radius: 99px;
+      transition: width 0.25s;
+    }
+
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      border-radius: 50%;
+      box-shadow: 0 0 0 1px rgba(40, 60, 30, 0.45);
+      pointer-events: none;
+    }
+
+    #hotbar {
+      position: fixed;
+      bottom: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+    }
+    .slot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 250, 242, 0.92);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(40, 55, 30, 0.16);
+      font: inherit;
+      font-size: 13px;
+      color: var(--ink);
+      min-width: 116px;
+    }
+    .slot.active {
+      border-color: var(--wood);
+      background: #fff4e0;
+      box-shadow: 0 0 0 2px rgba(185, 138, 90, 0.35), 0 6px 18px rgba(40, 55, 30, 0.2);
+    }
+    .slot .key { font-size: 11px; color: var(--muted); }
+    .slot .cnt {
+      margin-left: auto;
+      font-weight: bold;
+      background: #efe6d6;
+      border-radius: 6px;
+      padding: 1px 6px;
+      min-width: 24px;
+      text-align: center;
+    }
+    .chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid rgba(60, 40, 25, 0.35);
+      flex: none;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    }
+    .chip.plank { background: repeating-linear-gradient(0deg, #d49b5c 0 6px, #b87c42 6px 8px); }
+    .chip.log   { background: repeating-linear-gradient(90deg, #8a5b38 0 7px, #6d4529 7px 9px); }
+    .chip.brick { background:
+        linear-gradient(0deg, transparent 0 45%, #e3d4bf 45% 55%, transparent 55%),
+        repeating-linear-gradient(90deg, #bb5440 0 14px, #e3d4bf 14px 16px); }
+
+    #hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(59, 47, 42, 0.82);
+      color: #fff9ee;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      white-space: nowrap;
+      pointer-events: none;
+      max-width: 95vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 4;
+    }
+    #hint kbd { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.35); color: #fff9ee; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 44, 26, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .overlay.hidden { display: none; }
+    #shopOverlay { display: none; }
+    #shopOverlay.open { display: flex; }
+    .panel {
+      background: var(--panel);
+      border: 3px solid var(--wood);
+      border-radius: 18px;
+      box-shadow: 0 18px 50px rgba(25, 30, 20, 0.35);
+      padding: 22px 26px;
+      width: min(680px, 96vw);
+      text-align: center;
+    }
+    .panel h1 { margin: 0 0 6px; font-size: 26px; color: #5a463d; }
+    .panel h2 { margin: 0 0 12px; font-size: 20px; color: #5a463d; }
+    .panel p { margin: 8px 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+    .keys-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 7px 14px;
+      text-align: left;
+      margin: 14px 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .keys-grid div { display: flex; gap: 8px; align-items: center; }
+    button.primary {
+      border: 2px solid #8c6238;
+      background: linear-gradient(180deg, #d9a35c, #b9803f);
+      color: #fffaf0;
+      font: inherit;
+      font-weight: bold;
+      font-size: 15px;
+      padding: 10px 26px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(80, 50, 20, 0.25);
+    }
+    button.primary:hover { filter: brightness(1.05); }
+
+    .shop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+    .shop-head .purse { font-size: 15px; color: var(--muted); }
+    .shop-head .purse b { color: #b67c12; font-size: 18px; }
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .card {
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 10px;
+      background: #fffdf8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .card .chip { width: 46px; height: 46px; border-radius: 9px; }
+    .card .name { font-size: 15px; font-weight: bold; }
+    .card .desc { font-size: 11.5px; color: var(--muted); min-height: 30px; line-height: 1.35; }
+    .card .have { font-size: 12px; color: var(--muted); }
+    .card button.buy {
+      width: 100%;
+      border: 2px solid #8c6238;
+      background: linear-gradient(180deg, #e2b26e, #c68e4a);
+      color: #fffaf0;
+      font: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 10px;
+      padding: 8px 6px;
+      cursor: pointer;
+    }
+    .card button.buy:disabled { opacity: 0.5; cursor: not-allowed; }
+    .shop-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    button.aid {
+      border: 2px solid var(--border);
+      background: #f2eadb;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    button.aid:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Дополнительные ресурсы и постройки */
+    .chip.stone   { background: linear-gradient(135deg, #b7bcb5, #7f877e); }
+    .chip.clay    { background: linear-gradient(135deg, #c98d6b, #9b5e42); }
+    .chip.sand    { background: linear-gradient(135deg, #f0d99b, #d0b26c); }
+    .chip.food    { background: linear-gradient(135deg, #f3c968, #8fb54a); }
+    .chip.meat    { background: linear-gradient(135deg, #d8806b, #9d4d3d); }
+    .chip.tool    { background: linear-gradient(135deg, #cfd8dc, #6d7f88); }
+    .chip.hut      { background: linear-gradient(135deg, #a9784f 0 65%, #6d4529 65%); }
+    .chip.warehouse{ background: linear-gradient(135deg, #dfb274 0 70%, #8c5f34 70%); }
+    .chip.forge    { background: linear-gradient(135deg, #b8523e 0 60%, #ff9c38 60%); }
+    .chip.hospital { background: linear-gradient(135deg, #f5f2e8, #d9534f); }
+    .chip.barn     { background: linear-gradient(135deg, #c8955b, #7d5130); }
+    .chip.garden   { background: linear-gradient(135deg, #73ad4c, #4b7a32); }
+    .chip.quarry   { background: linear-gradient(135deg, #9ba29a, #5d645c); }
+
+    #dangerBanner {
+      position: fixed;
+      top: 116px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(155, 42, 32, 0.92);
+      color: #fff6e8;
+      border: 2px solid #ffd3a8;
+      border-radius: 12px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 6px 20px rgba(80, 20, 10, 0.35);
+      pointer-events: none;
+      display: none;
+      z-index: 6;
+      text-align: center;
+    }
+    #dangerBanner.show { display: block; }
+    #events {
+      position: fixed;
+      top: 132px;
+      right: 14px;
+      width: 250px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .event {
+      background: rgba(255, 250, 242, 0.9);
+      border-left: 4px solid var(--green);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      color: var(--ink);
+      box-shadow: 0 3px 10px rgba(40, 55, 30, 0.12);
+    }
+    .event.bad { border-left-color: #c44536; }
+    .event.good { border-left-color: #d39b2c; }
+    .welfare-line {
+      display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 11.5px; color: var(--muted);
+    }
+    .welfare-bar {
+      flex: 1; height: 6px; background: #e6dcc8; border-radius: 99px; overflow: hidden;
+    }
+    .welfare-fill { height: 100%; background: linear-gradient(90deg, #e0b34d, #79b457); width: 0%; transition: width 0.3s; }
+
+    /* Окно крафта */
+    #craftOverlay { display: none; }
+    #craftOverlay.open { display: flex; }
+    #craftOverlay .panel { width: min(880px, 97vw); padding: 18px 20px; }
+    .craft-layout {
+      display: grid;
+      grid-template-columns: 210px 1fr 175px;
+      gap: 14px;
+      text-align: left;
+      align-items: start;
+    }
+    .craft-col h3 { margin: 0 0 8px; font-size: 14px; color: #5a463d; }
+    .craft-book {
+      max-height: 340px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 4px;
+    }
+    .recipe-btn {
+      border: 2px solid var(--border);
+      background: #fffdf8;
+      border-radius: 9px;
+      padding: 6px 8px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .recipe-btn:hover { border-color: var(--wood); }
+    .recipe-btn.active { border-color: #d39b2c; background: #fff3d8; }
+    .recipe-btn .chip { width: 22px; height: 22px; }
+    .recipe-btn .rname { font-weight: bold; }
+    .recipe-btn .rmeta { display: block; font-size: 10.5px; color: var(--muted); font-weight: normal; }
+    .craft-head-btns { display: flex; gap: 8px; }
+    .craft-hint-label { font-size: 11.5px; color: var(--muted); text-align: center; }
+    .craft-hint-label b { color: var(--ink); }
+    .craft-center { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .craft-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 62px);
+      grid-template-rows: repeat(3, 62px);
+      gap: 6px;
+      background: #efe4d0;
+      border: 3px solid var(--wood);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .craft-cell {
+      width: 62px; height: 62px;
+      border: 2px solid #cbb89a;
+      border-radius: 9px;
+      background: rgba(255, 253, 248, 0.85);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+    .craft-cell .chip { width: 34px; height: 34px; }
+    .craft-cell .chip.ghost { opacity: 0.34; pointer-events: none; }
+    .craft-cell.hint-ok { border-color: #79b457; background: rgba(232, 247, 218, 0.92); }
+    .craft-cell.hint-bad { border-color: #c44536; }
+    .craft-cell:hover { border-color: #9c6d3e; }
+    .craft-actions { display: flex; gap: 8px; }
+    .craft-output {
+      width: 86px; height: 86px;
+      border: 3px solid var(--wood);
+      border-radius: 14px;
+      background: #fffdf8;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px;
+      margin: 0 auto 8px;
+      font-size: 11px; color: var(--muted);
+    }
+    .craft-output .chip { width: 40px; height: 40px; }
+    .craft-palette {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .pal-btn {
+      border: 2px solid var(--border);
+      background: #fffdf8;
+      border-radius: 8px;
+      padding: 4px 2px;
+      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font: inherit; font-size: 9.5px; color: var(--ink);
+    }
+    .pal-btn.active { border-color: var(--wood); background: #fff1d8; }
+    .pal-btn .chip { width: 24px; height: 24px; }
+    .pal-btn small { color: var(--muted); }
+    .craft-note { font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 8px; }
+
+    @media (max-width: 620px) {
+      #hud { display: none; }
+      #mission { max-width: 92vw; }
+      .shop-grid { grid-template-columns: 1fr; }
+      .slot { min-width: 0; padding: 6px 8px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="title">Город в траве</div>
+    <div class="line"><span>Ходьба / прыжок</span><b><kbd>WASD</kbd> <kbd>Space</kbd></b></div>
+    <div class="line"><span>Обзор</span><b>мышь / стрелки</b></div>
+    <div class="line"><span>Магазин / крафт</span><b><kbd>E</kbd> / <kbd>C</kbd></b></div>
+    <div class="line"><span>Поставить / убрать</span><b>ЛКМ / ПКМ</b></div>
+    <div class="line"><span>Выбор предмета</span><b><kbd>1–9</kbd> / колесо</b></div>
+    <div class="line"><span>Место / заселить</span><b><kbd>K</kbd> / <kbd>G</kbd></b></div>
+    <div class="line"><span>Добыча (рубить/копать)</span><b><kbd>V</kbd></b></div>
+    <div class="line"><span>Тушить / отбиться</span><b><kbd>F</kbd></b></div>
+    <div class="welfare-line">
+      <span>Благосостояние</span>
+      <div class="welfare-bar"><div class="welfare-fill" id="welfareFill"></div></div>
+      <b id="welfareVal">0%</b>
+    </div>
+  </div>
+
+  <div id="mission">
+    <div id="missionText">Нажми <kbd>K</kbd>, чтобы найти место для нового города</div>
+    <div class="compass-line"><span id="compassArrow">▲</span><span id="compassText">место ещё не выбрано</span></div>
+    <div id="progressWrap"><div id="progressBar"></div></div>
+  </div>
+
+  <div id="dangerBanner"></div>
+
+  <div id="stats">
+    <div class="stat-row">
+      <div class="stat coins">Монеты<span class="v" id="coins">120</span></div>
+      <div class="stat cities">Города<span class="v" id="cities">0</span></div>
+      <div class="stat pop">Жители<span class="v" id="pop">0</span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat">Больные<span class="v" id="sick">0</span></div>
+      <div class="stat">Склад<span class="v" id="stock">0</span></div>
+      <div class="stat">Угроза<span class="v" id="threatLvl">0</span></div>
+    </div>
+    <button class="small" id="soundBtn">Звук: вкл</button>
+  </div>
+
+  <div id="events"></div>
+
+  <div id="crosshair"></div>
+
+  <div id="hotbar"></div>
+
+  <div id="hint">Кликни по полю, чтобы управлять мышью, и нажми <kbd>K</kbd> для поиска места под город</div>
+
+  <div class="overlay" id="shopOverlay">
+    <div class="panel">
+      <div class="shop-head">
+        <div><h2>Магазин стройматериалов</h2><div class="purse">Кошелёк: <b id="shopCoins">120</b> монет</div></div>
+        <button class="small" id="closeShop">Закрыть (E)</button>
+      </div>
+      <div class="shop-grid" id="shopGrid"></div>
+      <div class="shop-foot">
+        <span><kbd>V</kbd> — добыть брёвна, камень, глину и песок на поле · <kbd>E</kbd> — закрыть</span>
+        <button class="aid" id="aidBtn">Караван: +25 монет</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="craftOverlay">
+    <div class="panel">
+      <div class="shop-head">
+        <div><h2>Крафт · сетка 3×3</h2><div class="purse">Полупрозрачные иконки в сетке подсказывают узор</div></div>
+        <div class="craft-head-btns">
+          <button class="small" id="craftHintBtn">Подсказка: вкл</button>
+          <button class="small" id="closeCraft">Закрыть (C)</button>
+        </div>
+      </div>
+      <div class="craft-layout">
+        <div class="craft-col">
+          <h3>Книга рецептов</h3>
+          <div class="craft-book" id="craftBook"></div>
+        </div>
+        <div class="craft-center">
+          <h3>Сетка крафта</h3>
+          <div class="craft-hint-label" id="craftHintLabel"></div>
+          <div class="craft-grid" id="craftGrid"></div>
+          <div class="craft-actions">
+            <button class="primary" id="craftMake">Создать</button>
+            <button class="aid" id="craftClear">Очистить</button>
+          </div>
+          <div class="craft-note">ЛКМ по ячейке — положить ресурс, ПКМ — забрать. Наведи на рецепт, чтобы увидеть его узор.</div>
+        </div>
+        <div class="craft-col">
+          <h3>Результат</h3>
+          <div class="craft-output" id="craftOutput"></div>
+          <h3>Ресурсы</h3>
+          <div class="craft-palette" id="craftPalette"></div>
+          <div class="craft-note">Для инструментов нужна кузница в городе.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="startOverlay">
+    <div class="panel">
+      <h1>Город в траве</h1>
+      <p>Ты видишь мир глазами строителя — самого себя не видно. На травяном поле нужно основать и заселить 3 города.</p>
+      <div class="keys-grid">
+        <div><kbd>W A S D</kbd> ходьба</div>
+        <div><kbd>Space</kbd> прыжок</div>
+        <div><kbd>мышь</kbd> оглядеться</div>
+        <div><kbd>E</kbd> магазин материалов</div>
+        <div><kbd>C</kbd> крафт 3×3</div>
+        <div><kbd>ЛКМ</kbd> поставить, <kbd>ПКМ</kbd> убрать</div>
+        <div><kbd>K</kbd> найти место для города</div>
+        <div><kbd>G</kbd> заселить город (нужна изба)</div>
+        <div><kbd>V</kbd> рубить деревья / добывать камень и глину</div>
+        <div><kbd>F</kbd> тушить пожар / отбить угрозу</div>
+        <div><kbd>1–9</kbd> выбор предмета</div>
+      </div>
+      <p><b>Путь города:</b> найди место (<kbd>K</kbd>) → сруби брёвна и скрафти <b>избу</b> в сетке 3×3 (<kbd>C</kbd>) → поставь её на площадке и засели (<kbd>G</kbd>). Жители начнут работать сами, но ресурсы попадут в твой инвентарь только после постройки <b>склада</b>. Благосостояние расширяет площадку и ускоряет склад. Берегись волков, летучих мышей, катаклизмов, пожаров и болезней — кузница даёт инструменты, больница лечит <b>−10 больных/сек</b>.</p>
+      <button class="primary" id="startBtn">Начать игру</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="winOverlay">
+    <div class="panel">
+      <h1>Город построен!</h1>
+      <p id="winText"></p>
+      <p>На поле зажглись огни новых домов. Можно продолжить строить дальше или начать заново.</p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+        <button class="primary" id="continueBtn">Продолжить</button>
+        <button class="aid" id="restartBtn">Заново</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  const TAU = Math.PI * 2;
+  const FOV = 66 * Math.PI / 180;
+  const EYE_H = 1.62;
+  const CELL = 1.8;
+  const BLOCK_H = 1.35;
+  const WORLD_LIMIT = 42;
+  const MAX_DIST = 38;
+  const BANDS = 13;
+  const SHADES = 5;
+  const FOG_STEPS = 5;
+  const REACH = 16;
+  const REQUIRED_BLOCKS = 6;
+  const GOAL_CITIES = 3;
+
+  const HAZE = '#dce8c6';
+  const BASE_GREENS = ['#3c762c', '#4b8c35', '#5da140', '#74b54d', '#8bc95d'];
+  const FLOWER_COLORS = ['#fff7d6', '#ffd45e', '#f4a7bd', '#c9d8ff'];
+
+  const RES = {
+    plank:     { name: 'Доски',      place: 'block',  shop: [10, 3], light: '#e3ad70', mid: '#c98e52', dark: '#9d6838', line: '#7c4f2b' },
+    log:       { name: 'Бревна',     place: 'block',  shop: [15, 3], light: '#aa7a50', mid: '#8b5e3c', dark: '#644127', line: '#4a2e1a' },
+    brick:     { name: 'Кирпичи',    place: 'block',  shop: [20, 3], light: '#d26952', mid: '#b8523e', dark: '#8d3b2d', line: '#e5d7c2' },
+    stone:     { name: 'Камень',     place: 'block',  shop: [18, 3], light: '#c3c9c1', mid: '#9aa299', dark: '#727a72', line: '#5c645b' },
+    clay:      { name: 'Глина',      place: null,     shop: [12, 3] },
+    sand:      { name: 'Песок',      place: null,     shop: [12, 3] },
+    food:      { name: 'Еда',        place: null },
+    meat:      { name: 'Мясо',       place: null },
+    tool:      { name: 'Инструмент', place: null },
+    hut:       { name: 'Изба',       place: 'struct', light: '#c9925e', mid: '#a57246', dark: '#7a4e2d', line: '#51321c' },
+    warehouse: { name: 'Склад',      place: 'struct', light: '#e3bf83', mid: '#c79c5d', dark: '#99733d', line: '#6b4a25' },
+    forge:     { name: 'Кузница',    place: 'struct', light: '#c96e55', mid: '#a84f3c', dark: '#7b382a', line: '#ffab4d' },
+    hospital:  { name: 'Больница',   place: 'struct', light: '#fbf8ef', mid: '#e7e2d5', dark: '#c4beb0', line: '#d34d42' },
+    barn:      { name: 'Хлев',       place: 'struct', light: '#d09b5e', mid: '#b27a42', dark: '#87582b', line: '#5c3c1e' },
+    garden:    { name: 'Огород',     place: 'struct', light: '#93c462', mid: '#6ba446', dark: '#4b7b32', line: '#8b6535' },
+    quarry:    { name: 'Карьер',     place: 'struct', light: '#b9bfb6', mid: '#949c91', dark: '#6c746a', line: '#4b534a' }
+  };
+  const MATS = RES; // совместимость с отрисовкой блоков
+  const MAT_KEYS = Object.keys(RES);
+  const SHOP_ITEMS = ['plank', 'log', 'brick', 'stone', 'clay', 'sand'];
+  const HOTBAR_KEYS = ['plank', 'log', 'brick', 'stone', 'hut', 'warehouse', 'forge', 'hospital', 'barn', 'garden', 'quarry', 'clay', 'sand', 'tool', 'food', 'meat'];
+
+  // Рецепты 3×3 (null — пустая ячейка)
+  const R = (...rows) => rows.flatMap(row => row.split('').map(ch => ch === '.' ? null : ch));
+  const RECIPES = [
+    { id: 'planks',  out: 'plank', count: 4, grid: R('L..', '...', '...'), map: { L: 'log' }, hint: '1 бревно → 4 доски' },
+    { id: 'bricks',  out: 'brick', count: 4, grid: R('CC.', 'CS.', '...'), map: { C: 'clay', S: 'sand' }, hint: '3 глины + 1 песок' },
+    { id: 'hut',     out: 'hut', count: 1, grid: R('LLL', 'L.L', '.L.'), map: { L: 'log' }, hint: '6 брёвен — для заселения города' },
+    { id: 'warehouse', out: 'warehouse', count: 1, grid: R('P.P', 'P.P', 'LLL'), map: { P: 'plank', L: 'log' }, hint: '5 досок + 3 бревна — приём ресурсов жителей' },
+    { id: 'forge',   out: 'forge', count: 1, grid: R('.S.', 'B.B', 'LLL'), map: { S: 'stone', B: 'brick', L: 'log' }, hint: '1 камень, 2 кирпича, 3 бревна — инструменты' },
+    { id: 'tool',    out: 'tool', count: 1, needsForge: true, grid: R('SSS', '.P.', '.P.'), map: { S: 'stone', P: 'plank' }, hint: '3 камня + 2 доски, нужна кузница' },
+    { id: 'hospital',out: 'hospital', count: 1, grid: R('PCP', 'P.P', 'BSB'), map: { P: 'plank', C: 'clay', B: 'brick', S: 'stone' }, hint: '4 доски, 1 глина, 2 кирпича, 1 камень — лечит 10 больных/сек' },
+    { id: 'barn',    out: 'barn', count: 1, grid: R('PPP', 'L.L', 'P.P'), map: { P: 'plank', L: 'log' }, hint: '5 досок + 2 бревна — скот' },
+    { id: 'garden',  out: 'garden', count: 1, grid: R('.S.', 'CPC', 'S.S'), map: { S: 'sand', C: 'clay', P: 'plank' }, hint: '4 песка, 2 глины, 1 доска — еда' },
+    { id: 'quarry',  out: 'quarry', count: 1, grid: R('SPS', 'L.L', 'SPS'), map: { S: 'stone', P: 'plank', L: 'log' }, hint: '4 камня, 2 доски, 2 бревна — камень, глина, песок' }
+  ];
+  const RECIPE_GRIDS = RECIPES.map(r => r.grid.map(k => k && r.map[k]));
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const rnd = mulberry32(20261226);
+  const wrap = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
+  const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+
+  const colorCache = new Map();
+  function mixColor(a, b, t) {
+    t = clamp(t, 0, 1);
+    const key = a + '|' + b + '|' + Math.round(t * 20);
+    if (colorCache.has(key)) return colorCache.get(key);
+    const ar = parseInt(a.slice(1, 3), 16), ag = parseInt(a.slice(3, 5), 16), ab = parseInt(a.slice(5, 7), 16);
+    const br = parseInt(b.slice(1, 3), 16), bg = parseInt(b.slice(3, 5), 16), bb = parseInt(b.slice(5, 7), 16);
+    const f = Math.round(t * 20) / 20;
+    const out = 'rgb(' + Math.round(ar + (br - ar) * f) + ',' + Math.round(ag + (bg - ag) * f) + ',' + Math.round(ab + (bb - ab) * f) + ')';
+    colorCache.set(key, out);
+    return out;
+  }
+
+  const grassColors = Array.from({ length: BANDS }, (_, b) => {
+    const dist = (b + 0.5) * (MAX_DIST / BANDS);
+    const fog = clamp((dist - 7) / (MAX_DIST - 5), 0, 0.78);
+    const step = Math.min(FOG_STEPS - 1, Math.floor(fog * FOG_STEPS));
+    return BASE_GREENS.map(c => mixColor(c, HAZE, step / FOG_STEPS));
+  });
+
+  // --- Мир ---
+  const tufts = [];
+  for (let x = -44; x <= 44; x += 0.75) {
+    for (let z = -44; z <= 44; z += 0.75) {
+      if (rnd() < 0.04) continue;
+      const tx = x + (rnd() - 0.5) * 0.48;
+      const tz = z + (rnd() - 0.5) * 0.48;
+      const patch = Math.sin(tx * 0.13) * Math.cos(tz * 0.11) + 0.5 * Math.sin((tx + tz) * 0.07);
+      const h = (0.38 + rnd() * 0.42) * (0.88 + 0.2 * patch);
+      const shade = Math.floor(clamp((patch + 1.3) / 2.6 + (rnd() - 0.5) * 0.55, 0, 0.999) * SHADES);
+      tufts.push({
+        x: tx, z: tz, h, shade,
+        w: 0.045 + rnd() * 0.035,
+        lean: (rnd() - 0.5) * 0.22,
+        phase: rnd() * TAU,
+        flower: rnd() < 0.035 ? Math.floor(rnd() * 4) : -1
+      });
+    }
+  }
+
+  let trees = [], rocks = [], bushes = [], patches = [];
+  const clouds = Array.from({ length: 9 }, () => ({
+    az: rnd() * TAU, el: 0.18 + rnd() * 0.42,
+    scale: 0.6 + rnd() * 0.9, speed: 0.004 + rnd() * 0.006
+  }));
+
+  function generateNature() {
+    trees = []; rocks = []; bushes = []; patches = [];
+    for (let i = 0; i < 70 && trees.length < 40; i++) {
+      const a = rnd() * TAU, r = 6 + rnd() * 33;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 4.4)) continue;
+      trees.push({ x, z, h: 3.6 + rnd() * 2.4, r: 0.32 + rnd() * 0.16, seed: rnd() * 100 });
+    }
+    for (let i = 0; i < 32; i++) {
+      const a = rnd() * TAU, r = 5 + rnd() * 33;
+      rocks.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, size: 0.35 + rnd() * 0.55 });
+    }
+    for (let i = 0; i < 36; i++) {
+      const a = rnd() * TAU, r = 5 + rnd() * 33;
+      bushes.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, size: 0.5 + rnd() * 0.55 });
+    }
+    for (let i = 0; i < 42; i++) {
+      const a = rnd() * TAU, r = rnd() * 36;
+      patches.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: 1.6 + rnd() * 3.4, dark: rnd() > 0.45 });
+    }
+  }
+  generateNature();
+
+  // --- Состояние ---
+  const player = { x: 0, z: 0, y: 0, vy: 0, onGround: true, vx: 0, vz: 0, yaw: 0, pitch: -0.16, bob: 0, bobAmp: 0 };
+  let started = false, shopOpen = false, craftOpen = false, won = false, winShown = false;
+  let coins = 120;
+  let inventory = Object.fromEntries(MAT_KEYS.map(k => [k, 0]));
+  Object.assign(inventory, { plank: 5, log: 5, brick: 3 });
+  let selected = 'plank';
+  let plot = null, plots = [], buildings = new Map(), citizens = [];
+  let cities = 0, population = 0, hintTimer = 0, lastT = 0;
+  let targetPreview = null;
+
+  // Экономика города и опасности
+  let cityStock = {}, welfare = 0, sick = 0, stockTimer = 0, incomeTimer = 0;
+  let fires = [], threats = [], animals = [], saplings = [], buildSites = [];
+  let threatCooldown = 38, activeDanger = null, shake = 0, eventLog = [];
+  let craftGrid = Array(9).fill(null), craftPick = 'log';
+  let craftHint = 2, craftHover = -1, craftHintOn = true;
+
+  function addStock(k, n = 1) {
+    cityStock[k] = (cityStock[k] || 0) + n;
+  }
+  const stockTotal = () => Object.values(cityStock).reduce((a, b) => a + b, 0);
+
+  function logEvent(text, kind = '') {
+    eventLog.unshift({ text, kind, t: performance.now() });
+    if (eventLog.length > 5) eventLog.pop();
+    const box = $('events');
+    box.innerHTML = eventLog.map(e => '<div class="event ' + e.kind + '">' + e.text + '</div>').join('');
+  }
+
+  let W = 0, H = 0, cx = 0, cy = 0, focal = 1, horizonY = 0;
+  let sinY = 0, cosY = 1, sinP = 0, cosP = 1, eyeY = EYE_H;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx = W / 2; cy = H / 2;
+    focal = (H * 0.5) / Math.tan(FOV * 0.5);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // --- Звук ---
+  let audio = null, windGain = null, muted = false;
+  function initAudio() {
+    if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio = new AC();
+      const len = audio.sampleRate * 2;
+      const buf = audio.createBuffer(1, len, audio.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+      const src = audio.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const filter = audio.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 420;
+      windGain = audio.createGain();
+      windGain.gain.value = muted ? 0 : 0.04;
+      src.connect(filter); filter.connect(windGain); windGain.connect(audio.destination);
+      src.start();
+    } catch (_) { audio = null; }
+  }
+  function tone(freq, dur, vol = 0.08, type = 'sine', delay = 0) {
+    if (!audio || muted) return;
+    const t = audio.currentTime + delay;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  const sfxPlace = () => { tone(150, 0.11, 0.12, 'triangle'); tone(90, 0.09, 0.07, 'sine', 0.02); };
+  const sfxBuy = () => { tone(740, 0.12, 0.07, 'sine'); tone(1100, 0.16, 0.06, 'sine', 0.07); };
+  const sfxDeny = () => tone(180, 0.15, 0.07, 'sawtooth');
+  const sfxPlot = () => { [440, 554, 659].forEach((f, i) => tone(f, 0.22, 0.06, 'triangle', i * 0.08)); };
+  const sfxPopulate = () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.35, 0.08, 'sine', i * 0.11)); };
+  $('soundBtn').addEventListener('click', () => {
+    muted = !muted;
+    $('soundBtn').textContent = muted ? 'Звук: выкл' : 'Звук: вкл';
+    if (windGain && audio) windGain.gain.setTargetAtTime(muted ? 0 : 0.04, audio.currentTime, 0.05);
+  });
+
+  // --- Подсказки и интерфейс ---
+  function setHint(html, seconds = 4.5) {
+    $('hint').innerHTML = html;
+    hintTimer = seconds;
+  }
+  const defaultHint = () => {
+    if (shopOpen || craftOpen || hintTimer > 0) return;
+    if (!plot) setHint('Нажми <kbd>K</kbd>, чтобы найти место для нового города; <kbd>V</kbd> — добыча, <kbd>C</kbd> — крафт', 0);
+    else if (plot.populated) setHint('Жители работают! Построй склад для приёма ресурсов, <kbd>K</kbd> — новое место', 0);
+    else {
+      const far = Math.hypot(plot.x - player.x, plot.z - player.z) > plot.r + 1.5;
+      const hasHut = countStructInPlot('hut') > 0;
+      setHint(far
+        ? 'Иди к площадке (стрелка сверху). Скрафти <b>избу</b> в <kbd>C</kbd> и поставь её на площадке'
+        : (hasHut
+          ? 'Изба готова! Нажми <kbd>G</kbd>, чтобы заселить город'
+          : 'Нужна изба из 6 брёвен: крафт <kbd>C</kbd>, добыча <kbd>V</kbd>, магазин <kbd>E</kbd>'), 0);
+    }
+  };
+
+  function fmtHintKey(s) { return '<kbd>' + s + '</kbd>'; }
+  const gkey = (gx, gz, lv) => gx + ',' + gz + ',' + lv;
+  const inRadius = (x, z, p) => Math.hypot(x - p.x, z - p.z) <= p.r;
+
+  function countPlotBlocks() {
+    if (!plot) return 0;
+    let n = 0;
+    for (const b of buildings.values()) {
+      if (inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, plot)) n++;
+    }
+    return n;
+  }
+  function countStructInPlot(type, p = plot) {
+    if (!p) return 0;
+    let n = 0;
+    for (const b of buildings.values()) {
+      if (b.type === type && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, p)) n++;
+    }
+    return n;
+  }
+  function hasStructure(type) {
+    return plots.some(p => countStructInPlot(type, p) > 0);
+  }
+  function plotMaterials() {
+    const set = new Set();
+    if (!plot) return set;
+    for (const b of buildings.values()) {
+      if (inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, plot)) set.add(b.type);
+    }
+    return set;
+  }
+  function freeCellInPlot(p = plot) {
+    if (!p) return null;
+    for (let tries = 0; tries < 90; tries++) {
+      const a = rnd() * TAU, d = rnd() * (p.r - 1.4);
+      const gx = Math.floor((p.x + Math.cos(a) * d) / CELL);
+      const gz = Math.floor((p.z + Math.sin(a) * d) / CELL);
+      const k = gkey(gx, gz, 0);
+      if (!buildings.has(k) && !buildSites.some(s => s.gx === gx && s.gz === gz)) return { gx, gz };
+    }
+    return null;
+  }
+
+  let hotbarKeys = '';
+  function renderHotbar() {
+    const items = HOTBAR_KEYS.filter(k => inventory[k] > 0 || RES[k].place);
+    const sig = items.join('|') + '|' + selected;
+    if (sig !== hotbarKeys) {
+      hotbarKeys = sig;
+      $('hotbar').innerHTML = items.map((k, i) =>
+        '<button class="slot ' + (k === selected ? 'active' : '') + '" data-mat="' + k + '" title="' + RES[k].name + '">' +
+        '<span class="chip ' + k + '"></span><span>' + RES[k].name + '</span>' +
+        '<span class="key">' + (i < 9 ? (i + 1) : '') + '</span><span class="cnt">' + inventory[k] + '</span></button>'
+      ).join('');
+      $('hotbar').querySelectorAll('.slot').forEach(s => s.addEventListener('click', () => {
+        selected = s.dataset.mat; updateUI();
+      }));
+    } else {
+      const slots = $('hotbar').querySelectorAll('.slot');
+      slots.forEach((s, i) => { s.querySelector('.cnt').textContent = inventory[items[i]]; });
+    }
+  }
+
+  function updateUI() {
+    $('coins').textContent = Math.floor(coins);
+    $('shopCoins').textContent = Math.floor(coins);
+    $('cities').textContent = cities;
+    $('pop').textContent = citizens.length;
+    $('sick').textContent = Math.ceil(sick);
+    $('stock').textContent = Math.floor(stockTotal());
+    $('threatLvl').textContent = activeDanger ? activeDanger.level : 0;
+    $('welfareVal').textContent = Math.round(welfare) + '%';
+    $('welfareFill').style.width = clamp(welfare, 0, 100) + '%';
+
+    for (const k of SHOP_ITEMS) {
+      const btn = document.querySelector('[data-buy="' + k + '"]');
+      if (btn) btn.disabled = coins < RES[k].shop[0];
+      const have = $('have-' + k);
+      if (have) have.textContent = 'В запасе: ' + inventory[k];
+    }
+    const totalMat = MAT_KEYS.reduce((s, k) => s + inventory[k], 0);
+    const minPrice = Math.min(...SHOP_ITEMS.map(k => RES[k].shop[0]));
+    $('aidBtn').disabled = !(coins < minPrice && totalMat === 0);
+
+    const n = plot ? countPlotBlocks() : 0;
+    if (!plot) {
+      $('missionText').innerHTML = 'Нажми ' + fmtHintKey('K') + ', чтобы найти место для нового города';
+      $('compassText').textContent = 'место ещё не выбрано';
+      $('compassArrow').style.opacity = '0.25';
+      $('progressBar').style.width = '0%';
+    } else {
+      const label = 'Город №' + plot.number;
+      if (plot.populated) {
+        $('missionText').innerHTML = label + ' заселён · ' + citizens.length + ' жителей · ' + fmtHintKey('K') + ' — новое место';
+        $('progressBar').style.width = Math.min(100, welfare) + '%';
+      } else {
+        const hasHut = countStructInPlot('hut') > 0;
+        $('missionText').innerHTML = label + ': стройка · изба: ' + (hasHut ? 'есть ✓' : 'нет') +
+          ' · блоков: ' + n + (hasHut ? ' · ' + fmtHintKey('G') + ' — заселить' : '');
+        $('progressBar').style.width = hasHut ? '100%' : Math.min(90, n / REQUIRED_BLOCKS * 90) + '%';
+      }
+      const dx = plot.x - player.x, dz = plot.z - player.z;
+      $('compassText').textContent = 'до площадки: ' + Math.round(Math.hypot(dx, dz)) + ' м';
+      $('compassArrow').style.opacity = '1';
+      $('compassArrow').style.transform = 'rotate(' + (wrap(Math.atan2(dx, dz) - player.yaw) * 180 / Math.PI) + 'deg)';
+    }
+    const banner = $('dangerBanner');
+    if (activeDanger && activeDanger.timer > 0) {
+      banner.classList.add('show');
+      banner.innerHTML = activeDanger.text;
+    } else banner.classList.remove('show');
+    renderHotbar();
+    if (craftOpen) renderCraftUI();
+  }
+
+  // --- Магазин ---
+  const SHOP_DESC = {
+    plank: 'Стены, полы и доски для крафта.',
+    log: 'Избы, склады и брёвна для крафта.',
+    brick: 'Кузницы, больницы и крепкие дома.',
+    stone: 'Карьеры, инструменты, больницы.',
+    clay: 'Кирпичи, больницы, огороды.',
+    sand: 'Кирпичи, огороды и песок для скота.'
+  };
+  function buildShop() {
+    $('shopGrid').innerHTML = SHOP_ITEMS.map(k => {
+      const [price, pack] = RES[k].shop;
+      return '<div class="card"><span class="chip ' + k + '"></span><div class="name">' + RES[k].name + '</div>' +
+        '<div class="desc">' + SHOP_DESC[k] + '</div>' +
+        '<div class="have" id="have-' + k + '">В запасе: 0</div>' +
+        '<button class="buy" data-buy="' + k + '">' + pack + ' шт. за ' + price + ' монет</button></div>';
+    }).join('');
+    $('shopGrid').querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => buy(b.dataset.buy)));
+  }
+  function openShop() {
+    shopOpen = true;
+    $('shopOverlay').classList.add('open');
+    keys.clear();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    updateUI();
+  }
+  function closeShop() {
+    shopOpen = false;
+    $('shopOverlay').classList.remove('open');
+    keys.clear();
+    if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+    updateUI();
+  }
+  function buy(k) {
+    const [price, pack] = RES[k].shop;
+    if (coins < price) { sfxDeny(); setHint('Не хватает монет на ' + RES[k].name.toLowerCase()); return; }
+    coins -= price;
+    inventory[k] += pack;
+    sfxBuy();
+    setHint('Куплено: ' + pack + ' × ' + RES[k].name + ' (' + price + ' монет)');
+    updateUI();
+  }
+  $('closeShop').addEventListener('click', closeShop);
+  $('aidBtn').addEventListener('click', () => {
+    const totalMat = MAT_KEYS.reduce((s, k) => s + inventory[k], 0);
+    if (coins >= 10 || totalMat > 0) return;
+    coins += 25; sfxBuy(); setHint('Караван помог: +25 монет'); updateUI();
+  });
+
+  // --- Крафт 3×3 ---
+  function mirrorGrid(g) {
+    return g.map((v, i) => g[Math.floor(i / 3) * 3 + (2 - i % 3)]);
+  }
+  function matchCraft(grid) {
+    for (let i = 0; i < RECIPES.length; i++) {
+      const r = RECIPE_GRIDS[i];
+      let exact = true, mirrored = true;
+      const mg = mirrorGrid(r);
+      for (let c = 0; c < 9; c++) {
+        if (grid[c] !== r[c]) exact = false;
+        if (grid[c] !== mg[c]) mirrored = false;
+      }
+      if (exact || mirrored) return RECIPES[i];
+    }
+    return null;
+  }
+  function recipeNeeds(r) {
+    const need = {};
+    r.grid.forEach((k, i) => { if (k) need[k] = (need[k] || 0) + 1; });
+    return need;
+  }
+  function returnCraftGrid() {
+    craftGrid.forEach(k => { if (k) inventory[k]++; });
+    craftGrid.fill(null);
+  }
+  function doCraft() {
+    const r = matchCraft(craftGrid);
+    if (!r) { sfxDeny(); setHint('Этот узор не подходит ни к одному рецепту'); return; }
+    craftHint = RECIPES.indexOf(r); craftHover = -1;
+    if (r.needsForge && !hasStructure('forge')) {
+      sfxDeny(); setHint('Для инструментов нужна кузница в городе'); return;
+    }
+    craftGrid.fill(null);
+    inventory[r.out] += r.count;
+    if (RES[r.out].place) selected = r.out;
+    sfxBuy();
+    setHint('Создано: ' + r.count + ' × ' + RES[r.out].name);
+    logEvent('Крафт: ' + RES[r.out].name + ' ×' + r.count, 'good');
+    updateUI();
+  }
+  function autoRecipe(i) {
+    const r = RECIPES[i];
+    if (r.needsForge && !hasStructure('forge')) { sfxDeny(); setHint('Сначала построй кузницу'); return; }
+    const need = recipeNeeds(r);
+    for (const [k, cnt] of Object.entries(need)) {
+      if (inventory[k] < cnt) { sfxDeny(); setHint('Не хватает: ' + RES[k].name + ' (' + inventory[k] + '/' + cnt + ')'); return; }
+    }
+    returnCraftGrid();
+    r.grid.forEach((code, c) => {
+      if (!code) return;
+      const k = r.map[code];
+      inventory[k]--;
+      craftGrid[c] = k;
+    });
+    doCraft();
+  }
+  const CRAFT_PALETTE = ['plank', 'log', 'brick', 'stone', 'clay', 'sand', 'food', 'meat', 'tool'];
+  let craftSig = '';
+  const craftSigOf = () => craftGrid.join(',') + '|' + craftPick + '|' + craftHint + '|' + craftHover +
+    '|' + craftHintOn + '|' + hasStructure('forge') + '|' + CRAFT_PALETTE.map(k => inventory[k]).join(',');
+  const effectiveHint = () => craftHover >= 0 ? craftHover : craftHint;
+
+  function renderCraftBookActive() {
+    const idx = effectiveHint();
+    $('craftBook').querySelectorAll('[data-recipe]').forEach(b => {
+      b.classList.toggle('active', craftHintOn && +b.dataset.recipe === idx);
+    });
+  }
+  function renderCraftHintLabel() {
+    $('craftHintLabel').innerHTML = craftHintOn
+      ? 'Подсказка: <b>' + RES[RECIPES[effectiveHint()].out].name + '</b> · при наведении узор меняется'
+      : 'Подсказка скрыта (кнопка «Подсказка»);'
+  }
+  function renderCraftGrid() {
+    const hg = craftHintOn ? RECIPE_GRIDS[effectiveHint()] : null;
+    $('craftGrid').innerHTML = craftGrid.map((k, i) => {
+      const want = hg ? hg[i] : null;
+      const cls = 'craft-cell' + (want ? (k === want ? ' hint-ok' : (k ? ' hint-bad' : '')) : '');
+      const ghost = want && !k ? '<span class="chip ghost ' + want + '" title="Подсказка: ' + RES[want].name + '"></span>' : '';
+      return '<div class="' + cls + '" data-cell="' + i + '"' + (want ? ' title="Подсказка: ' + RES[want].name + '"' : '') + '>' +
+        ghost + (k ? '<span class="chip ' + k + '"></span>' : '') + '</div>';
+    }).join('');
+    $('craftGrid').querySelectorAll('.craft-cell').forEach(cell => {
+      const i = +cell.dataset.cell;
+      cell.addEventListener('mousedown', e => {
+        e.preventDefault();
+        if (e.button === 0) {
+          if (craftGrid[i]) return;
+          if (inventory[craftPick] <= 0) { sfxDeny(); setHint('Нет ' + RES[craftPick].name.toLowerCase()); return; }
+          inventory[craftPick]--; craftGrid[i] = craftPick;
+        } else if (e.button === 2) {
+          if (craftGrid[i]) { inventory[craftGrid[i]]++; craftGrid[i] = null; }
+        }
+        updateUI();
+      });
+      cell.addEventListener('contextmenu', e => e.preventDefault());
+    });
+    renderCraftHintLabel();
+    renderCraftBookActive();
+  }
+  function renderCraftOutput() {
+    const matched = matchCraft(craftGrid);
+    const blocked = matched && matched.needsForge && !hasStructure('forge');
+    $('craftOutput').innerHTML = matched
+      ? '<span class="chip ' + matched.out + '"></span><b>' + RES[matched.out].name + ' ×' + matched.count + '</b>' +
+        (blocked ? '<span style="color:#b23b2c">нужна кузница</span>' : '<span>готово</span>')
+      : '<span>пусто</span><span>сложи узор</span>';
+  }
+  function renderCraftUI() {
+    const sig = craftSigOf();
+    if (sig === craftSig) return;
+    craftSig = sig;
+    $('craftBook').innerHTML = RECIPES.map((r, i) =>
+      '<button class="recipe-btn" data-recipe="' + i + '"><span class="chip ' + r.out + '"></span>' +
+      '<span><span class="rname">' + RES[r.out].name + ' ×' + r.count + '</span>' +
+      '<span class="rmeta">' + r.hint + '</span></span></button>'
+    ).join('');
+    $('craftBook').querySelectorAll('[data-recipe]').forEach(b => {
+      const i = +b.dataset.recipe;
+      b.addEventListener('click', () => { craftHint = i; craftHover = -1; autoRecipe(i); });
+      b.addEventListener('mouseenter', () => { craftHover = i; craftSig = craftSigOf(); renderCraftGrid(); });
+      b.addEventListener('mouseleave', () => { craftHover = -1; craftSig = craftSigOf(); renderCraftGrid(); });
+    });
+    renderCraftGrid();
+    renderCraftOutput();
+    $('craftPalette').innerHTML = CRAFT_PALETTE.map(k =>
+      '<button class="pal-btn ' + (craftPick === k ? 'active' : '') + '" data-pick="' + k + '">' +
+      '<span class="chip ' + k + '"></span>' + RES[k].name + '<small>' + inventory[k] + '</small></button>'
+    ).join('');
+    $('craftPalette').querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+      craftPick = b.dataset.pick; renderCraftUI();
+    }));
+  }
+  function openCraft() {
+    craftOpen = true;
+    craftSig = '';
+    $('craftOverlay').classList.add('open');
+    keys.clear();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    renderCraftUI();
+  }
+  function closeCraft() {
+    craftOpen = false;
+    craftSig = '';
+    returnCraftGrid();
+    $('craftOverlay').classList.remove('open');
+    keys.clear();
+    if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+    updateUI();
+  }
+  $('closeCraft').addEventListener('click', closeCraft);
+  $('craftMake').addEventListener('click', doCraft);
+  $('craftClear').addEventListener('click', () => { returnCraftGrid(); updateUI(); });
+  $('craftHintBtn').addEventListener('click', () => {
+    craftHintOn = !craftHintOn;
+    $('craftHintBtn').textContent = 'Подсказка: ' + (craftHintOn ? 'вкл' : 'выкл');
+    renderCraftUI();
+  });
+
+  // --- Место для города и заселение ---
+  function findPlot() {
+    if (plot && !plot.populated) {
+      setHint('Сначала засели текущий город: <kbd>G</kbd>. Потом ищи новое место.');
+      sfxDeny(); return;
+    }
+    let best = null, bestScore = -1e9;
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * TAU + rnd() * 0.15;
+      for (const dist of [11, 16, 21]) {
+        const x = Math.round((player.x + Math.cos(a) * dist) / CELL) * CELL;
+        const z = Math.round((player.z + Math.sin(a) * dist) / CELL) * CELL;
+        if (Math.hypot(x, z) > WORLD_LIMIT - 8) continue;
+        if (plots.some(p => Math.hypot(x - p.x, z - p.z) < 15)) continue;
+        const r = 6.1 + welfare / 100 * 5.4;
+        let obstacles = 0;
+        for (const o of trees) if (Math.hypot(o.x - x, o.z - z) < r + 1) obstacles += 2;
+        for (const o of rocks) if (Math.hypot(o.x - x, o.z - z) < r + 1) obstacles += 1.5;
+        const score = -obstacles - Math.abs(dist - 14) * 0.3 + rnd() * 0.5;
+        if (score > bestScore) { bestScore = score; best = { x, z, r }; }
+      }
+    }
+    if (!best) { setHint('Не нашлось подходящего места — отойди от края поля'); sfxDeny(); return; }
+    const r = best.r;
+    trees = trees.filter(o => Math.hypot(o.x - best.x, o.z - best.z) > r + 0.8);
+    rocks = rocks.filter(o => Math.hypot(o.x - best.x, o.z - best.z) > r + 0.8);
+    bushes = bushes.filter(o => Math.hypot(o.x - best.x, o.z - best.z) > r + 0.8);
+    plot = { x: best.x, z: best.z, r, number: cities + 1, populated: false, seed: rnd() * TAU };
+    plots.push(plot);
+    sfxPlot();
+    setHint('Место для города №' + plot.number + ' найдено! Скрафти <kbd>C</kbd> избу из 6 брёвен и поставь её здесь', 7);
+    logEvent('Найдено место для города №' + plot.number, '');
+    updateUI();
+  }
+
+  const ROLES = ['leather', 'miner', 'wood', 'builder', 'farmer', 'herder'];
+  function populateCity() {
+    if (!plot) { setHint('Сначала найди место для города: <kbd>K</kbd>'); sfxDeny(); return; }
+    if (plot.populated) { setHint('Этот город уже заселён. Нажми <kbd>K</kbd> для нового места'); sfxDeny(); return; }
+    if (countStructInPlot('hut') < 1) {
+      setHint('Для заселения нужна <b>изба</b> из брёвен: открой крафт <kbd>C</kbd>, скрафти избу и поставь её (<kbd>ЛКМ</kbd>) на площадке');
+      sfxDeny(); return;
+    }
+    plot.populated = true;
+    const count = 6 + Math.min(6, countPlotBlocks());
+    for (let i = 0; i < count; i++) {
+      const a = rnd() * TAU, d = rnd() * (plot.r - 1.2);
+      citizens.push({
+        x: plot.x + Math.cos(a) * d,
+        z: plot.z + Math.sin(a) * d,
+        angle: rnd() * TAU,
+        speed: 0.55 + rnd() * 0.65,
+        phase: rnd() * TAU,
+        coat: ['#4f78a8', '#a85648', '#5f8b54', '#b48a3c', '#7c5d95', '#c97d4b'][i % 6],
+        hat: rnd() < 0.45,
+        role: ROLES[i % ROLES.length],
+        home: plot,
+        target: null,
+        work: 0
+      });
+    }
+    cities++;
+    population = citizens.length;
+    coins += 80;
+    welfare = Math.max(welfare, 12);
+    threatCooldown = 34;
+    sfxPopulate();
+    setHint('Город №' + plot.number + ' заселён! ' + count + ' жителей идут работать. Построй <b>склад</b>, чтобы ресурсы шли в инвентарь', 8);
+    logEvent('Заселён город №' + plot.number + ': +' + count + ' жителей', 'good');
+    updateUI();
+    if (cities >= GOAL_CITIES && !winShown) {
+      winShown = true;
+      $('winText').textContent = 'Ты построил и заселил ' + cities + ' города (' + citizens.length + ' жителей).';
+      $('winOverlay').classList.remove('hidden');
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    }
+  }
+
+  // --- Ввод ---
+  const keys = new Set();
+  const BLOCK_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyV', 'KeyF', 'KeyC', 'KeyE', 'KeyK', 'KeyG']);
+  window.addEventListener('keydown', e => {
+    if (BLOCK_CODES.has(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    if (!started) return;
+    if (shopOpen) {
+      if (e.code === 'KeyE' || e.code === 'Escape') { closeShop(); return; }
+      const d = /^Digit([1-6])$/.exec(e.code);
+      if (d) buy(SHOP_ITEMS[+d[1] - 1]);
+      return;
+    }
+    if (craftOpen) {
+      if (e.code === 'KeyC' || e.code === 'Escape') closeCraft();
+      return;
+    }
+    keys.add(e.code);
+    if (e.code === 'KeyE') openShop();
+    else if (e.code === 'KeyC') openCraft();
+    else if (e.code === 'KeyK') findPlot();
+    else if (e.code === 'KeyG') populateCity();
+    else if (e.code === 'KeyV') gatherResource();
+    else if (e.code === 'KeyF') defendAction();
+    else if (e.code === 'Space' && player.onGround) { player.vy = 5.4; player.onGround = false; sfxPlace(); }
+    else {
+      const d = /^Digit([1-9])$/.exec(e.code);
+      if (d) {
+        const items = HOTBAR_KEYS.filter(k => inventory[k] > 0 || RES[k].place);
+        if (items[+d[1] - 1]) { selected = items[+d[1] - 1]; updateUI(); }
+      }
+    }
+  });
+  window.addEventListener('keyup', e => keys.delete(e.code));
+  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('wheel', e => {
+    if (!started || shopOpen || craftOpen) return;
+    const items = HOTBAR_KEYS.filter(k => inventory[k] > 0 || RES[k].place);
+    if (!items.length) return;
+    let i = items.indexOf(selected);
+    i = (i + (e.deltaY > 0 ? 1 : -1) + items.length) % items.length;
+    selected = items[i]; updateUI();
+  }, { passive: true });
+
+  function lockMouse() {
+    if (canvas.requestPointerLock) {
+      try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+    }
+  }
+  document.addEventListener('mousemove', e => {
+    if (document.pointerLockElement !== canvas || !started || shopOpen || craftOpen) return;
+    player.yaw = wrap(player.yaw + e.movementX * 0.0024);
+    player.pitch = clamp(player.pitch - e.movementY * 0.002, -0.62, 0.42);
+  });
+  canvas.addEventListener('mousedown', e => {
+    if (!started || shopOpen || craftOpen) return;
+    if (document.pointerLockElement !== canvas) lockMouse();
+    if (e.button === 0) placeBlock();
+    else if (e.button === 2) removeBlock();
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  $('startBtn').addEventListener('click', () => {
+    started = true;
+    $('startOverlay').classList.add('hidden');
+    initAudio();
+    lockMouse();
+    setHint('Нажми <kbd>K</kbd>, чтобы найти место для нового города', 7);
+  });
+  $('continueBtn').addEventListener('click', () => {
+    $('winOverlay').classList.add('hidden');
+    lockMouse();
+  });
+  $('restartBtn').addEventListener('click', () => {
+    resetGame();
+    $('winOverlay').classList.add('hidden');
+    lockMouse();
+  });
+
+  function resetGame() {
+    player.x = 0; player.z = 0; player.y = 0; player.vy = 0; player.onGround = true;
+    player.vx = 0; player.vz = 0;
+    player.yaw = 0; player.pitch = -0.16; player.bob = 0; player.bobAmp = 0;
+    coins = 120;
+    inventory = Object.fromEntries(MAT_KEYS.map(k => [k, 0]));
+    Object.assign(inventory, { plank: 5, log: 5, brick: 3 });
+    selected = 'plank';
+    plot = null; plots = []; buildings.clear(); citizens = [];
+    cityStock = {}; welfare = 0; sick = 0; stockTimer = 0; incomeTimer = 0;
+    fires = []; threats = []; animals = []; saplings = []; buildSites = [];
+    threatCooldown = 38; activeDanger = null; shake = 0; eventLog = [];
+    $('events').innerHTML = '';
+    craftGrid.fill(null); craftPick = 'log';
+    cities = 0; population = 0; won = false; winShown = false;
+    generateNature();
+    setHint('Нажми <kbd>K</kbd>, чтобы найти место для нового города', 7);
+    updateUI();
+  }
+
+  // --- Проекция и луч ---
+  function projectPoint(wx, wy, wz) {
+    const dx = wx - player.x, dz = wz - player.z, dy = wy - eyeY;
+    const fwd = dx * sinY + dz * cosY;
+    const side = dx * cosY - dz * sinY;
+    const depth = fwd * cosP + dy * sinP;
+    if (depth < 0.12) return null;
+    const up = dy * cosP - fwd * sinP;
+    return { x: cx + (side / depth) * focal, y: cy - (up / depth) * focal, depth, fwd, side };
+  }
+
+  function raySlab(dx, dy, dz, x0, y0, z0, x1, y1, z1) {
+    let tmin = 0, tmax = REACH, axis = '';
+    const steps = [
+      [dx, player.x, x0, x1, 'x'],
+      [dy, eyeY, y0, y1, 'y'],
+      [dz, player.z, z0, z1, 'z']
+    ];
+    for (const [d, o, lo, hi, ax] of steps) {
+      if (Math.abs(d) < 1e-8) {
+        if (o < lo || o > hi) return null;
+      } else {
+        let t1 = (lo - o) / d, t2 = (hi - o) / d;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) { tmin = t1; axis = ax; }
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return null;
+      }
+    }
+    if (tmax < 0 || !axis) return null;
+    return { t: tmin, axis };
+  }
+
+  function getPlacementTarget() {
+    const dx = sinY * cosP, dy = sinP, dz = cosY * cosP;
+    let best = null, bestT = REACH + 1;
+    if (dy < -0.02) {
+      const t = -eyeY / dy;
+      if (t > 0 && t < bestT) {
+        bestT = t;
+        best = { kind: 'ground', t, x: player.x + dx * t, z: player.z + dz * t };
+      }
+    }
+    for (const b of buildings.values()) {
+      const bx = b.gx * CELL, bz = b.gz * CELL, by = b.lv * BLOCK_H;
+      const d2 = Math.hypot(bx + CELL * 0.5 - player.x, bz + CELL * 0.5 - player.z);
+      if (d2 > REACH + 3) continue;
+      const hit = raySlab(dx, dy, dz, bx, by, bz, bx + CELL, by + BLOCK_H, bz + CELL);
+      if (hit && hit.t > 0.04 && hit.t < bestT) {
+        bestT = hit.t;
+        best = { kind: 'block', t: hit.t, axis: hit.axis, block: b };
+      }
+    }
+    if (!best || best.t > REACH) return null;
+    const d = dx, e = dy, f = dz;
+    let gx, gz, lv;
+    if (best.kind === 'ground') {
+      gx = Math.floor(best.x / CELL); gz = Math.floor(best.z / CELL); lv = 0;
+    } else {
+      const b = best.block;
+      const sign = best.axis === 'x' ? (d > 0 ? -1 : 1)
+                 : best.axis === 'z' ? (f > 0 ? -1 : 1)
+                 : (e > 0 ? -1 : 1);
+      gx = b.gx + (best.axis === 'x' ? sign : 0);
+      gz = b.gz + (best.axis === 'z' ? sign : 0);
+      lv = b.lv + (best.axis === 'y' ? sign : 0);
+    }
+    if (lv < 0 || lv > 6) return null;
+    const cx0 = (gx + 0.5) * CELL, cz0 = (gz + 0.5) * CELL;
+    if (Math.abs(cx0) > WORLD_LIMIT - 2 || Math.abs(cz0) > WORLD_LIMIT - 2) return null;
+    return { gx, gz, lv, dist: Math.hypot(cx0 - player.x, cz0 - player.z) };
+  }
+
+  function targetValid(t) {
+    if (!t) return false;
+    if (!RES[selected].place) return false;
+    if (buildings.has(gkey(t.gx, t.gz, t.lv))) return false;
+    if (inventory[selected] <= 0) return false;
+    if (RES[selected].place === 'struct') {
+      if (t.lv !== 0 || buildings.has(gkey(t.gx, t.gz, 1))) return false;
+    }
+    if (t.lv === 0 && Math.abs(player.x - (t.gx + 0.5) * CELL) < CELL * 0.62 &&
+        Math.abs(player.z - (t.gz + 0.5) * CELL) < CELL * 0.62) return false;
+    return true;
+  }
+
+  function placeBlock() {
+    const t = getPlacementTarget();
+    if (!t) return;
+    if (!RES[selected].place) { sfxDeny(); setHint(RES[selected].name + ' нужен для крафта (<kbd>C</kbd>), а не для стройки'); return; }
+    if (inventory[selected] <= 0) { sfxDeny(); setHint('Нет ' + RES[selected].name.toLowerCase() + '! Купи в магазине <kbd>E</kbd>, скрафти <kbd>C</kbd> или добудь <kbd>V</kbd>'); return; }
+    if (!targetValid(t)) { sfxDeny(); return; }
+    buildings.set(gkey(t.gx, t.gz, t.lv), { gx: t.gx, gz: t.gz, lv: t.lv, type: selected });
+    inventory[selected]--;
+    sfxPlace();
+    if (RES[selected].place === 'struct') {
+      buildSites = buildSites.filter(s => s.type !== selected);
+      logEvent('Построено: ' + RES[selected].name, 'good');
+      if (selected === 'hut' && plot && !plot.populated && inRadius((t.gx + 0.5) * CELL, (t.gz + 0.5) * CELL, plot)) {
+        setHint('Изба стоит на площадке! Нажми <kbd>G</kbd>, чтобы заселить город', 6);
+      }
+      if (selected === 'warehouse') setHint('Склад построен — жители начнут приносить ресурсы в инвентарь', 6);
+      if (selected === 'hospital') setHint('Больница построена — лечение −10 больных в секунду', 6);
+    }
+    updateUI();
+  }
+
+  function removeBlock() {
+    const t = getPlacementTarget();
+    if (!t) return;
+    for (let lv = t.lv; lv >= 0; lv--) {
+      const k = gkey(t.gx, t.gz, lv);
+      if (buildings.has(k)) {
+        const b = buildings.get(k);
+        if (lv < t.lv && buildings.has(gkey(t.gx, t.gz, lv + 1))) break;
+        buildings.delete(k);
+        inventory[b.type]++;
+        sfxPlace();
+        updateUI();
+        return;
+      }
+    }
+  }
+
+  function gatherResource() {
+    const dx = sinY * cosP, dy = sinP, dz = cosY * cosP;
+    let best = null, bestScore = 1e9;
+    const consider = (o, kind, hitR) => {
+      const vx = o.x - player.x, vz = o.z - player.z;
+      const fwd = vx * sinY + vz * cosY;
+      if (fwd < 0.4 || fwd > 8) return;
+      const side = Math.abs(vx * cosY - vz * sinY);
+      const thresh = hitR + fwd * 0.16;
+      if (side > thresh) return;
+      const score = side + fwd * 0.12;
+      if (score < bestScore) { bestScore = score; best = { o, kind }; }
+    };
+    for (const o of trees) consider(o, 'tree', o.r + 0.4);
+    for (const o of rocks) consider(o, 'rock', o.size + 0.3);
+    if (best) {
+      if (best.kind === 'tree') {
+        trees.splice(trees.indexOf(best.o), 1);
+        inventory.log += 3;
+        saplings.push({ x: best.o.x, z: best.o.z, grow: 0 });
+        setHint('Срублено дерево: +3 бревна (на этом месте вырастет новое)');
+        logEvent('Добыто: брёвна ×3', '');
+      } else {
+        rocks.splice(rocks.indexOf(best.o), 1);
+        inventory.stone += 2; inventory.clay += 1;
+        setHint('Разбит камень: +2 камня, +1 глина');
+        logEvent('Добыто: камень ×2, глина ×1', '');
+      }
+      sfxPlace(); updateUI(); return;
+    }
+    // Копanie земли под прицелом
+    const t = -eyeY / (dy < -0.05 ? dy : -0.5);
+    const gx = player.x + dx * clamp(t, 1.5, 7), gz = player.z + dz * clamp(t, 1.5, 7);
+    if (rnd() < 0.55) { inventory.clay++; setHint('Добыта глина: +1'); logEvent('Добыто: глина ×1', ''); }
+    else { inventory.sand++; setHint('Добыт песок: +1'); logEvent('Добыто: песок ×1', ''); }
+    sfxPlace(); updateUI();
+  }
+
+  function defendAction() {
+    if (fires.length) {
+      let bi = 0, bd = 1e9;
+      fires.forEach((f, i) => {
+        const fx = (f.gx + 0.5) * CELL, fz = (f.gz + 0.5) * CELL;
+        const d = Math.hypot(fx - player.x, fz - player.z);
+        if (d < bd) { bd = d; bi = i; }
+      });
+      if (bd < 10) {
+        fires.splice(bi, 1);
+        sfxBuy(); setHint('Пожар потушен!'); logEvent('Пожар потушен', 'good');
+        updateUI(); return;
+      }
+    }
+    if (threats.length) {
+      const th = threats[0];
+      if (Math.hypot(th.x - player.x, th.z - player.z) < 14) {
+        if (inventory.tool > 0) inventory.tool--;
+        th.hp -= 2;
+        sfxPlace();
+        setHint('Угроза отбита! ' + (inventory.tool > 0 ? 'Инструмент помог защититься' : ''));
+        logEvent('Отбита атака: ' + th.name, 'good');
+        if (th.hp <= 0) threats.splice(threats.indexOf(th), 1);
+        updateUI(); return;
+      }
+    }
+    setHint('Рядом нет пожаров и врагов — <kbd>F</kbd> пока не нужен');
+  }
+
+  // --- Экономика, труд жителей и опасности ---
+  function countAll(type) {
+    let n = 0;
+    for (const b of buildings.values()) if (b.type === type) n++;
+    return n;
+  }
+  function structInPlot(type, p) { return countStructInPlot(type, p); }
+  function computeWelfare() {
+    let w = 8 + Math.min(22, citizens.length * 1.6);
+    w += countAll('hut') * 5;
+    if (hasStructure('warehouse')) w += 12;
+    if (hasStructure('forge')) w += 7;
+    if (hasStructure('hospital')) w += 9;
+    if (hasStructure('barn')) w += 5;
+    if (hasStructure('garden')) w += 5;
+    if (hasStructure('quarry')) w += 5;
+    w += Math.min(10, inventory.tool * 1.5 + inventory.food + inventory.meat);
+    w -= Math.min(30, sick * 1.4 + fires.length * 8 + threats.length * 5);
+    return clamp(w, 0, 100);
+  }
+  function walkToward(c, tx, tz, dt, mult = 1) {
+    const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
+    if (d < 0.55) return true;
+    c.angle = Math.atan2(dx, dz);
+    const step = c.speed * mult * dt;
+    c.x += dx / d * step; c.z += dz / d * step;
+    return false;
+  }
+  function findNearest(list, x, z, maxD) {
+    let best = null, bd = maxD;
+    for (const o of list) {
+      const d = Math.hypot(o.x - x, o.z - z);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  function spawnFire(p) {
+    const cell = freeCellInPlot(p);
+    if (!cell) return;
+    fires.push({ gx: cell.gx, gz: cell.gz, life: hasStructure('hospital') ? 8 : 14, tick: 2.5 });
+    logEvent('Пожар в городе! Нажми <b>F</b> рядом, чтобы потушить', 'bad');
+    sfxDeny();
+  }
+  function startThreat() {
+    const roll = rnd();
+    let kind = 'wolf', level = 1, dmg = 1, name = 'Нападение волков', speed = 3.2;
+    if (roll > 0.68) { kind = 'cataclysm'; level = 3; dmg = 4; name = 'Катаклизм: буря и град'; speed = 0; }
+    else if (roll > 0.36) { kind = 'bats'; level = 2; dmg = 2; name = 'Нашествие летучих мышей'; speed = 5.5; }
+    const p = plots.find(pl => pl.populated) || plot;
+    const a = rnd() * TAU;
+    const x = p ? p.x + Math.cos(a) * 22 : player.x + Math.cos(a) * 18;
+    const z = p ? p.z + Math.sin(a) * 22 : player.z + Math.sin(a) * 18;
+    threats.push({ kind, level, dmg, name, x, z, speed, hp: 2, timer: 9 });
+    activeDanger = { level, dmg, text: name.toUpperCase() + ' · уровень угрозы ' + level + ' · −' + dmg + ' жителей · <kbd>F</kbd> — отбиться', timer: 9 };
+    logEvent(name + '! Угроза ' + level + ', потери: −' + dmg + ' жителей', 'bad');
+    sfxDeny();
+    if (kind === 'cataclysm') shake = 1.6;
+    threatCooldown = Math.max(24, 46 + rnd() * 22 - welfare * 0.18);
+  }
+
+  function updateEconomy(dt, t) {
+    if (!plots.length) return;
+    const workMult = (0.6 + welfare / 100 * 0.9) * (1 + Math.min(8, inventory.tool) * 0.12) * (hasStructure('forge') ? 1.2 : 1);
+    const popPlot = plots.find(p => p.populated);
+
+    // Благосостояние и рост площадки
+    welfare += (computeWelfare() - welfare) * (1 - Math.exp(-dt * 0.8));
+    for (const p of plots) {
+      if (!p.populated) continue;
+      const targetR = 6.1 + welfare / 100 * 5.4;
+      p.r += (targetR - p.r) * (1 - Math.exp(-dt * 0.25));
+    }
+
+    // Труд жителей
+    for (const c of citizens) {
+      const home = c.home || popPlot || plots[0];
+      if (!home) continue;
+      const bound = home.r + 12;
+      if (Math.hypot(c.x - home.x, c.z - home.z) > bound) {
+        walkToward(c, home.x, home.z, dt, 1.4);
+        continue;
+      }
+      // Выбор цели
+      if (!c.target || c.targetDone) {
+        c.target = null; c.targetDone = false;
+        if (c.role === 'wood') {
+          const tree = findNearest(trees, c.x, c.z, 20);
+          if (tree) c.target = { x: tree.x, z: tree.z, kind: 'tree', ref: tree };
+        } else if (c.role === 'miner') {
+          const rock = findNearest(rocks, c.x, c.z, 20);
+          if (rock) c.target = { x: rock.x, z: rock.z, kind: 'rock', ref: rock };
+          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'dig' };
+        } else if (c.role === 'builder') {
+          const site = buildSites[0];
+          if (site) c.target = { x: (site.gx + 0.5) * CELL, z: (site.gz + 0.5) * CELL, kind: 'build', ref: site };
+          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'rest' };
+        } else if (c.role === 'farmer') {
+          const g = [...buildings.values()].find(b => b.type === 'garden' && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, home));
+          if (g) c.target = { x: (g.gx + 0.5) * CELL, z: (g.gz + 0.5) * CELL, kind: 'garden' };
+          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'dig' };
+        } else if (c.role === 'herder') {
+          const b = [...buildings.values()].find(b => b.type === 'barn' && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, home));
+          if (b) c.target = { x: (b.gx + 0.5) * CELL, z: (b.gz + 0.5) * CELL, kind: 'barn' };
+          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'wander' };
+        } else {
+          c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'dig' };
+        }
+      }
+      const tg = c.target;
+      if (walkToward(c, tg.x, tg.z, dt, 0.9 + welfare / 250)) continue;
+      c.work += dt * workMult;
+      if (c.work < 2.1) continue;
+      c.work = 0; c.targetDone = true;
+      if (tg.kind === 'tree') {
+        const i = trees.indexOf(tg.ref);
+        if (i >= 0) {
+          trees.splice(i, 1);
+          addStock('log', 3);
+          if (hasStructure('warehouse')) addStock('plank', 1);
+          saplings.push({ x: tg.ref.x, z: tg.ref.z, grow: 0 });
+        }
+      } else if (tg.kind === 'rock') {
+        const i = rocks.indexOf(tg.ref);
+        if (i >= 0) {
+          rocks.splice(i, 1);
+          addStock('stone', 2); addStock('clay', 1);
+        }
+      } else if (tg.kind === 'garden') addStock('food', 1 + (welfare > 60 ? 1 : 0));
+      else if (tg.kind === 'barn') addStock('meat', 1);
+      else if (tg.kind === 'build') {
+        tg.ref.progress += 0.34 * workMult;
+        if (tg.ref.progress >= 1) {
+          const s = tg.ref;
+          buildings.set(gkey(s.gx, s.gz, 0), { gx: s.gx, gz: s.gz, lv: 0, type: s.type });
+          buildSites.splice(buildSites.indexOf(s), 1);
+          sfxPlace();
+          logEvent('Жители сами построили: ' + RES[s.type].name, 'good');
+        }
+      } else if (tg.kind === 'dig') {
+        if (rnd() < 0.5) addStock('clay', 1); else addStock('sand', 1);
+        if (hasStructure('quarry')) addStock('stone', 1);
+      }
+    }
+
+    // Жители сами закладывают недостающие постройки (медленно)
+    if (popPlot && buildSites.length < 2 && citizens.length >= 4) {
+      const wish = ['warehouse', 'hut', 'garden', 'barn', 'quarry', 'forge', 'hospital'];
+      for (const type of wish) {
+        if (buildSites.some(s => s.type === type) || structInPlot(type, popPlot) > 0) continue;
+        const cell = freeCellInPlot(popPlot);
+        if (cell) { buildSites.push({ type, gx: cell.gx, gz: cell.gz, progress: 0 }); break; }
+      }
+    }
+
+    // Саженцы и выращивание деревьев
+    for (let i = saplings.length - 1; i >= 0; i--) {
+      saplings[i].grow += dt * (0.07 + welfare * 0.0012);
+      if (saplings[i].grow >= 1) {
+        const s = saplings[i];
+        trees.push({ x: s.x, z: s.z, h: 3.6 + rnd() * 2.0, r: 0.34, seed: rnd() * 100 });
+        saplings.splice(i, 1);
+      }
+    }
+    if (citizens.length && trees.length < 55 && rnd() < dt * (0.08 + welfare * 0.002)) {
+      const p = popPlot || plots[0], a = rnd() * TAU, d = p.r + 2 + rnd() * 8;
+      saplings.push({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, grow: 0 });
+    }
+
+    // Скот: жители заводят скот сами, хлев ускоряет и увеличивает приплод
+    const barn = [...buildings.values()].find(b => b.type === 'barn' && popPlot && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, popPlot));
+    const animalCap = barn ? 10 : (welfare > 25 ? 4 : 0);
+    if (popPlot && animals.length < animalCap && rnd() < dt * (barn ? 0.35 : 0.08)) {
+      const a = rnd() * TAU, d = rnd() * (popPlot.r - 1);
+      animals.push({ x: popPlot.x + Math.cos(a) * d, z: popPlot.z + Math.sin(a) * d, angle: rnd() * TAU, phase: rnd() * TAU, timer: 6 });
+      logEvent('Жители завели скот', 'good');
+    }
+    for (const an of animals) {
+      an.angle += dt * 0.35;
+      an.x += Math.sin(an.angle) * 0.3 * dt;
+      an.z += Math.cos(an.angle) * 0.3 * dt;
+      if (popPlot && Math.hypot(an.x - popPlot.x, an.z - popPlot.z) > popPlot.r - 0.6) an.angle += Math.PI;
+      an.timer -= dt;
+      if (an.timer <= 0) { an.timer = barn ? 7 : 14; addStock('meat', 1); }
+    }
+
+    // Склад: перенос ресурсов в инвентарь игрока, скорость зависит от благосостояния
+    if (hasStructure('warehouse')) {
+      stockTimer += dt * (0.45 + welfare / 100 * 1.7);
+      while (stockTimer >= 1 && stockTotal() > 0) {
+        const keys = Object.keys(cityStock).filter(k => cityStock[k] > 0);
+        const k = keys[Math.floor(rnd() * keys.length)];
+        cityStock[k]--; inventory[k]++;
+        stockTimer--;
+        if (rnd() < 0.18) logEvent('Склад → инвентарь: ' + RES[k].name, 'good');
+      }
+    } else if (stockTotal() > 6 && hintTimer <= 0) {
+      setHint('Ресурсов накопилось ' + Math.floor(stockTotal()) + ', но без <b>склада</b> они не попадут в инвентарь — скрафти склад (<kbd>C</kbd>)', 4);
+    }
+
+    // Доход монетами от благосостояния и жителей
+    coins += dt * (0.2 + citizens.length * 0.04 + welfare * 0.007);
+
+    // Болезни и больница (−10 больных/сек)
+    if (citizens.length) {
+      if (hasStructure('hospital')) sick = Math.max(0, sick - 10 * dt);
+      else sick += dt * (0.05 + citizens.length * 0.012) * (1 - welfare / 160);
+      if (!hasStructure('hospital') && sick > citizens.length * 0.35 && rnd() < dt * 0.12) {
+        const sickIdx = Math.floor(rnd() * citizens.length);
+        citizens.splice(sickIdx, 1); sick = Math.max(0, sick - 2);
+        logEvent('Болезнь унесла жителя — построй больницу', 'bad');
+      }
+    } else sick = 0;
+
+    // Внутренние опасности: жители сами разводят огонь
+    if (popPlot && rnd() < dt * (0.018 + (1 - welfare / 120) * 0.025)) {
+      spawnFire(popPlot);
+    }
+    for (let i = fires.length - 1; i >= 0; i--) {
+      const f = fires[i];
+      f.life -= dt; f.tick -= dt;
+      if (f.tick <= 0) {
+        f.tick = 2.6;
+        const fx = (f.gx + 0.5) * CELL, fz = (f.gz + 0.5) * CELL;
+        const near = citizens.findIndex(c => Math.hypot(c.x - fx, c.z - fz) < 3.5);
+        if (near >= 0 && !hasStructure('hospital')) {
+          citizens.splice(near, 1);
+          logEvent('Пожар: погиб житель! Туши клавишей <b>F</b>', 'bad');
+        } else {
+          const k = gkey(f.gx, f.gz, 0);
+          if (buildings.has(k)) { const b = buildings.get(k); if (b.type !== 'hospital') buildings.delete(k); }
+        }
+      }
+      if (f.life <= 0) fires.splice(i, 1);
+    }
+
+    // Внешние угрозы: волки, летучие мыши, катаклизм
+    if (activeDanger) {
+      activeDanger.timer -= dt;
+      if (activeDanger.timer <= 0) activeDanger = null;
+    }
+    if (citizens.length) {
+      threatCooldown -= dt;
+      if (threatCooldown <= 0) startThreat();
+    }
+    for (let i = threats.length - 1; i >= 0; i--) {
+      const th = threats[i];
+      th.timer -= dt;
+      const target = popPlot || plots[0];
+      if (target && th.speed > 0) {
+        const dx = target.x - th.x, dz = target.z - th.z, d = Math.hypot(dx, dz);
+        if (d > 1) { th.x += dx / d * th.speed * dt; th.z += dz / d * th.speed * dt; }
+      }
+      if (th.timer <= 0) {
+        const loss = Math.max(0, th.dmg - (inventory.tool > 0 ? 1 : 0));
+        for (let k = 0; k < loss && citizens.length; k++) citizens.splice(Math.floor(rnd() * citizens.length), 1);
+        if (th.kind === 'cataclysm' && popPlot) spawnFire(popPlot);
+        logEvent(th.name + ': погибло ' + loss + ' жителей', 'bad');
+        if (activeDanger) activeDanger = null;
+        if (threats.length === 1) sfxDeny();
+        threats.splice(i, 1);
+      }
+    }
+    population = citizens.length;
+  }
+
+  // --- Обновление ---
+  function update(dt, t) {
+    if (!started || shopOpen || craftOpen) return;
+    if (hintTimer > 0) {
+      hintTimer -= dt;
+      if (hintTimer <= 0) defaultHint();
+    }
+    const turn = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+    player.yaw = wrap(player.yaw + turn * 1.85 * dt);
+    const look = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+    player.pitch = clamp(player.pitch + look * 0.95 * dt, -0.62, 0.42);
+
+    sinY = Math.sin(player.yaw); cosY = Math.cos(player.yaw);
+    const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+    const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    const len = Math.hypot(f, s) || 1;
+    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const speed = running ? 7 : 4.3;
+    const tvx = (f * sinY + s * cosY) / len * speed;
+    const tvz = (f * cosY - s * sinY) / len * speed;
+    const k = 1 - Math.exp(-10 * dt);
+    player.vx += (tvx - player.vx) * k;
+    player.vz += (tvz - player.vz) * k;
+    player.x = clamp(player.x + player.vx * dt, -WORLD_LIMIT, WORLD_LIMIT);
+    player.z = clamp(player.z + player.vz * dt, -WORLD_LIMIT, WORLD_LIMIT);
+
+    const pushOut = (ox, oz, r) => {
+      const dx = player.x - ox, dz = player.z - oz, d = Math.hypot(dx, dz), min = r + 0.36;
+      if (d > 0.001 && d < min) { player.x = ox + dx / d * min; player.z = oz + dz / d * min; }
+    };
+    for (const o of trees) if (Math.hypot(o.x - player.x, o.z - player.z) < 5) pushOut(o.x, o.z, o.r);
+    for (const o of rocks) if (Math.hypot(o.x - player.x, o.z - player.z) < 3) pushOut(o.x, o.z, o.size);
+
+    for (const b of buildings.values()) {
+      if (b.lv * BLOCK_H > 1.6 || (b.lv + 1) * BLOCK_H <= player.y + 0.12) continue;
+      if (Math.hypot((b.gx + 0.5) * CELL - player.x, (b.gz + 0.5) * CELL - player.z) > 3.2) continue;
+      const x0 = b.gx * CELL - 0.32, x1 = (b.gx + 1) * CELL + 0.32;
+      const z0 = b.gz * CELL - 0.32, z1 = (b.gz + 1) * CELL + 0.32;
+      const qx = clamp(player.x, x0, x1), qz = clamp(player.z, z0, z1);
+      const dx = player.x - qx, dz = player.z - qz, d = Math.hypot(dx, dz);
+      if (d > 0.001 && d < 0.32) { player.x = qx + dx / d * 0.32; player.z = qz + dz / d * 0.32; }
+      else if (d <= 0.001) {
+        const dl = player.x - x0, dr = x1 - player.x, db = player.z - z0, df = z1 - player.z;
+        const m = Math.min(dl, dr, db, df);
+        if (m === dl) player.x = x0 - 0.32;
+        else if (m === dr) player.x = x1 + 0.32;
+        else if (m === db) player.z = z0 - 0.32;
+        else player.z = z1 + 0.32;
+      }
+    }
+
+    // Прыжок и приземление (в том числе на блоки)
+    player.vy -= 15 * dt;
+    let floorY = 0;
+    for (const b of buildings.values()) {
+      const top = (b.lv + 1) * BLOCK_H;
+      if (top > player.y + 0.25 || top <= floorY) continue;
+      if (player.x > b.gx * CELL - 0.15 && player.x < (b.gx + 1) * CELL + 0.15 &&
+          player.z > b.gz * CELL - 0.15 && player.z < (b.gz + 1) * CELL + 0.15) floorY = top;
+    }
+    const nextY = player.y + player.vy * dt;
+    if (nextY <= floorY) { player.y = floorY; player.vy = 0; player.onGround = true; }
+    else { player.y = nextY; player.onGround = false; }
+
+    const move = Math.hypot(player.vx, player.vz);
+    player.bob += move * dt * 2.15;
+    player.bobAmp += ((move > 0.15 && player.onGround ? 1 : 0) - player.bobAmp) * (1 - Math.exp(-8 * dt));
+    eyeY = player.y + EYE_H + Math.sin(player.bob) * 0.045 * player.bobAmp;
+
+    updateEconomy(dt, t);
+    shake = Math.max(0, shake - dt * 2.4);
+    targetPreview = getPlacementTarget();
+    updateUI();
+  }
+
+  // --- Отрисовка неба и земли ---
+  function hillHeight(angle, layer) {
+    return layer === 0
+      ? 44 + 25 * Math.sin(angle * 2 + 0.4) + 13 * Math.sin(angle * 5 - 1.2) + 7 * Math.sin(angle * 9 + 0.7)
+      : 24 + 15 * Math.sin(angle * 3 - 0.8) + 9 * Math.sin(angle * 7 + 1.5);
+  }
+
+  function drawSky(t) {
+    const sky = ctx.createLinearGradient(0, 0, 0, Math.max(horizonY, 1));
+    sky.addColorStop(0, '#5ba5dc');
+    sky.addColorStop(0.55, '#a4d5ea');
+    sky.addColorStop(1, '#e3efd0');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, Math.max(horizonY, 0) + 2);
+
+    const sunAz = 0.85, sunEl = 0.32, da = wrap(sunAz - player.yaw);
+    if (Math.abs(da) < 1.35) {
+      const sx = cx + Math.tan(da) * focal, sy = horizonY - Math.tan(sunEl) * focal;
+      const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, 130);
+      g.addColorStop(0, 'rgba(255,251,214,0.95)');
+      g.addColorStop(0.22, 'rgba(255,243,180,0.55)');
+      g.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(sx, sy, 130, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fffbe0';
+      ctx.beginPath(); ctx.arc(sx, sy, 19, 0, TAU); ctx.fill();
+    }
+    for (const c of clouds) {
+      const a = wrap(c.az + t * c.speed - player.yaw);
+      if (Math.abs(a) > 1.3) continue;
+      const sx = cx + Math.tan(a) * focal, sy = horizonY - Math.tan(c.el) * focal;
+      const sc = c.scale * focal / 650;
+      ctx.fillStyle = 'rgba(255,255,250,0.72)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 48 * sc, 13 * sc, 0, 0, TAU);
+      ctx.ellipse(sx - 24 * sc, sy + 3 * sc, 26 * sc, 10 * sc, 0, 0, TAU);
+      ctx.ellipse(sx + 26 * sc, sy + 2 * sc, 30 * sc, 11 * sc, 0, 0, TAU);
+      ctx.fill();
+    }
+    const layers = [
+      { layer: 0, color: '#a7c9ac' },
+      { layer: 1, color: '#82b184' }
+    ];
+    for (const L of layers) {
+      ctx.fillStyle = L.color;
+      ctx.beginPath();
+      ctx.moveTo(0, Math.max(horizonY + 4, 0));
+      for (let sx = 0; sx <= W + 12; sx += 12) {
+        const a = player.yaw + Math.atan((sx - cx) / focal);
+        ctx.lineTo(sx, horizonY - hillHeight(a, L.layer) * focal / 650);
+      }
+      ctx.lineTo(W, Math.max(horizonY + 4, 0));
+      ctx.closePath(); ctx.fill();
+    }
+    const ground = ctx.createLinearGradient(0, horizonY, 0, H);
+    ground.addColorStop(0, '#c8dcaa');
+    ground.addColorStop(0.22, '#8cbe62');
+    ground.addColorStop(1, '#427a2e');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, horizonY - 1, W, H - horizonY + 2);
+  }
+
+  function drawWorldPoly(pts, fill, stroke, lineWidth = 1) {
+    const arr = [];
+    for (const p of pts) {
+      const q = projectPoint(p[0], p[1], p[2]);
+      if (!q) return;
+      arr.push(q);
+    }
+    ctx.beginPath();
+    ctx.moveTo(arr[0].x, arr[0].y);
+    for (let i = 1; i < arr.length; i++) ctx.lineTo(arr[i].x, arr[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  }
+
+  function drawGroundFeatures() {
+    for (const p of patches) {
+      const pr = projectPoint(p.x, 0, p.z);
+      if (!pr || pr.depth > 32 || pr.depth < 0.7) continue;
+      if (Math.abs(pr.side) > pr.fwd * 1.5 + p.r) continue;
+      const rx = p.r / pr.depth * focal, ry = Math.max(1, rx * 0.24);
+      ctx.fillStyle = p.dark ? 'rgba(46,94,33,0.13)' : 'rgba(184,218,124,0.12)';
+      ctx.beginPath(); ctx.ellipse(pr.x, pr.y, rx, ry, 0, 0, TAU); ctx.fill();
+    }
+    for (const p of plots) {
+      const pts = [];
+      for (let i = 0; i < 28; i++) {
+        const a = i / 28 * TAU;
+        pts.push([p.x + Math.cos(a) * p.r, 0.012, p.z + Math.sin(a) * p.r]);
+      }
+      drawWorldPoly(pts, p.populated ? 'rgba(232,205,135,0.55)' : 'rgba(224,194,126,0.55)',
+        p.populated ? 'rgba(206,156,48,0.9)' : 'rgba(120,168,72,0.95)', 3);
+      // Сетка под застройку
+      ctx.strokeStyle = 'rgba(120,90,50,0.22)'; ctx.lineWidth = 1;
+      const g0x = Math.floor((p.x - p.r) / CELL), g1x = Math.ceil((p.x + p.r) / CELL);
+      const g0z = Math.floor((p.z - p.r) / CELL), g1z = Math.ceil((p.z + p.r) / CELL);
+      for (let gx = g0x; gx <= g1x; gx++) {
+        for (let gz = g0z; gz <= g1z; gz++) {
+          const x0 = gx * CELL, z0 = gz * CELL;
+          if (Math.hypot(x0 + CELL / 2 - p.x, z0 + CELL / 2 - p.z) > p.r - 0.45) continue;
+          drawWorldPoly([[x0, 0.015, z0], [x0 + CELL, 0.015, z0], [x0 + CELL, 0.015, z0 + CELL], [x0, 0.015, z0 + CELL]],
+            'rgba(255,240,200,0.08)', 'rgba(125,94,56,0.25)', 1);
+        }
+      }
+    }
+  }
+
+  // --- Трава ---
+  const bladeBuckets = Array.from({ length: BANDS }, () => Array.from({ length: SHADES }, () => []));
+  const flowerBuckets = Array.from({ length: BANDS }, () => []);
+
+  function collectGrass(t) {
+    for (let b = 0; b < BANDS; b++) {
+      for (let s = 0; s < SHADES; s++) bladeBuckets[b][s].length = 0;
+      flowerBuckets[b].length = 0;
+    }
+    const bandStep = MAX_DIST / BANDS;
+    const rightX = cosY, rightZ = -sinY;
+    for (let i = 0; i < tufts.length; i++) {
+      const tuft = tufts[i];
+      const dx = tuft.x - player.x, dz = tuft.z - player.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > MAX_DIST * MAX_DIST || d2 < 0.02) continue;
+      if (plots.some(p => Math.hypot(tuft.x - p.x, tuft.z - p.z) < p.r - 0.15)) continue;
+      const fwd = dx * sinY + dz * cosY;
+      if (fwd < 0.18) continue;
+      const side = dx * cosY - dz * sinY;
+      if (Math.abs(side) > fwd * 1.5 + 1.2) continue;
+
+      const dist = Math.sqrt(d2);
+      const band = Math.min(BANDS - 1, Math.floor(dist / bandStep));
+      const baseDepth = fwd * cosP + (-eyeY) * sinP;
+      if (baseDepth < 0.15) continue;
+      const bx = cx + side / baseDepth * focal;
+      const by = cy - ((-eyeY) * cosP - fwd * sinP) / baseDepth * focal;
+      if (by < -60 || by > H + 260) continue;
+      const bw = clamp(tuft.w / baseDepth * focal, 0.9, 22);
+
+      const wind = Math.sin(t * 2.1 + tuft.phase + tuft.x * 0.35 + tuft.z * 0.25) * 0.075 * (tuft.h / 0.6);
+      let tipX = tuft.x + tuft.lean * tuft.h + wind;
+      let tipZ = tuft.z + wind * 0.6;
+      if (dist < 1.5) {
+        const part = (1.5 - dist) / 1.5 * 0.42;
+        const sign = side >= 0 ? 1 : -1;
+        tipX += rightX * sign * part;
+        tipZ += rightZ * sign * part;
+      }
+      const tdx = tipX - player.x, tdz = tipZ - player.z, tdy = tuft.h - eyeY;
+      const tfwd = tdx * sinY + tdz * cosY, tside = tdx * cosY - tdz * sinY;
+      const tdepth = tfwd * cosP + tdy * sinP;
+      if (tdepth < 0.12) continue;
+      const tx = cx + tside / tdepth * focal;
+      const ty = cy - (tdy * cosP - tfwd * sinP) / tdepth * focal;
+
+      const arr = bladeBuckets[band][tuft.shade];
+      arr.push(bx - bw * 0.5, by, bx + bw * 0.5, by, tx, ty);
+      if (dist < 13) {
+        const dir = side >= 0 ? 1 : -1;
+        arr.push(bx + dir * bw * 0.28 - bw * 0.3, by, bx + dir * bw * 0.28 + bw * 0.3, by, tx - dir * bw * 0.55, ty + (by - ty) * 0.14);
+      }
+      if (tuft.flower >= 0 && dist < 14 && tx > -20 && tx < W + 20) {
+        flowerBuckets[band].push(tx, ty, clamp(0.045 / tdepth * focal, 1.5, 9), tuft.flower);
+      }
+    }
+  }
+
+  function drawGrassBand(b) {
+    for (let s = 0; s < SHADES; s++) {
+      const arr = bladeBuckets[b][s];
+      if (!arr.length) continue;
+      ctx.fillStyle = grassColors[b][s];
+      ctx.beginPath();
+      for (let i = 0; i < arr.length; i += 6) {
+        ctx.moveTo(arr[i], arr[i + 1]);
+        ctx.lineTo(arr[i + 2], arr[i + 3]);
+        ctx.lineTo(arr[i + 4], arr[i + 5]);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    const fb = flowerBuckets[b];
+    for (let i = 0; i < fb.length; i += 4) {
+      const x = fb[i], y = fb[i + 1], r = fb[i + 2];
+      ctx.fillStyle = FLOWER_COLORS[fb[i + 3]];
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      if (r > 3) { ctx.fillStyle = '#e6a832'; ctx.beginPath(); ctx.arc(x, y, r * 0.35, 0, TAU); ctx.fill(); }
+    }
+  }
+
+  // --- Объекты природы ---
+  function drawTree(o, t) {
+    const base = projectPoint(o.x, 0, o.z), top = projectPoint(o.x, o.h, o.z);
+    if (!base || !top || base.depth > MAX_DIST + 8) return;
+    const d = base.depth, sc = focal / d;
+    const sway = Math.sin(t * 1.1 + o.seed) * 0.05 * o.h;
+    const crown = projectPoint(o.x + sway, o.h * 0.92, o.z);
+    if (!crown) return;
+    const tw = Math.max(2, o.r * sc);
+    const fog = clamp((d - 9) / 30, 0, 0.6);
+    ctx.fillStyle = mixColor('#6b4a32', HAZE, fog);
+    ctx.beginPath();
+    ctx.moveTo(base.x - tw * 0.55, base.y);
+    ctx.lineTo(base.x + tw * 0.55, base.y);
+    ctx.lineTo(top.x + tw * 0.35, top.y);
+    ctx.lineTo(top.x - tw * 0.35, top.y);
+    ctx.closePath(); ctx.fill();
+    const r = o.h * 0.34 * sc;
+    const blobs = [
+      [-0.55, 0.08, 0.58, '#3e7a3a'], [0.55, 0.06, 0.60, '#468541'],
+      [0, -0.25, 0.72, '#4e9145'], [-0.22, -0.55, 0.52, '#62a64d'], [0.30, -0.48, 0.45, '#72b458']
+    ];
+    for (const [ox, oy, rr, col] of blobs) {
+      ctx.fillStyle = mixColor(col, HAZE, fog);
+      ctx.beginPath(); ctx.arc(crown.x + ox * r, crown.y + oy * r, rr * r, 0, TAU); ctx.fill();
+    }
+  }
+  function drawBush(o) {
+    const p = projectPoint(o.x, 0, o.z);
+    if (!p || p.depth > MAX_DIST + 4) return;
+    const r = o.size * focal / p.depth;
+    if (r < 1) return;
+    const fog = clamp((p.depth - 8) / 24, 0, 0.65);
+    ctx.fillStyle = mixColor('#45883c', HAZE, fog);
+    ctx.beginPath();
+    ctx.ellipse(p.x - r * 0.5, p.y - r * 0.45, r * 0.75, r * 0.55, 0, 0, TAU);
+    ctx.ellipse(p.x + r * 0.5, p.y - r * 0.45, r * 0.75, r * 0.55, 0, 0, TAU);
+    ctx.ellipse(p.x, p.y - r * 0.75, r * 0.8, r * 0.65, 0, 0, TAU);
+    ctx.fill();
+  }
+  function drawRock(o) {
+    const p = projectPoint(o.x, o.size * 0.35, o.z);
+    if (!p || p.depth > MAX_DIST + 4) return;
+    const r = o.size * focal / p.depth;
+    if (r < 1) return;
+    const fog = clamp((p.depth - 8) / 24, 0, 0.65);
+    ctx.fillStyle = mixColor('#949c91', HAZE, fog);
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.15, r * 0.7, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = mixColor('#b4bcb0', HAZE, fog);
+    ctx.beginPath(); ctx.ellipse(p.x - r * 0.3, p.y - r * 0.25, r * 0.6, r * 0.3, -0.2, 0, TAU); ctx.fill();
+  }
+
+  // --- Блоки зданий ---
+  function drawFace(origin, uVec, vVec, type, shade, fog) {
+    const p00 = projectPoint(origin[0], origin[1], origin[2]);
+    const p10 = projectPoint(origin[0] + uVec[0], origin[1] + uVec[1], origin[2] + uVec[2]);
+    const p11 = projectPoint(origin[0] + uVec[0] + vVec[0], origin[1] + uVec[1] + vVec[1], origin[2] + uVec[2] + vVec[2]);
+    const p01 = projectPoint(origin[0] + vVec[0], origin[1] + vVec[1], origin[2] + vVec[2]);
+    if (!p00 || !p10 || !p11 || !p01) return;
+    const m = MATS[type];
+    const base = shade === 'light' ? m.light : (shade === 'dark' ? m.dark : m.mid);
+    ctx.fillStyle = mixColor(base, HAZE, fog);
+    ctx.beginPath();
+    ctx.moveTo(p00.x, p00.y); ctx.lineTo(p10.x, p10.y);
+    ctx.lineTo(p11.x, p11.y); ctx.lineTo(p01.x, p01.y);
+    ctx.closePath(); ctx.fill();
+
+    const linePt = (uu, vv) => projectPoint(
+      origin[0] + uVec[0] * uu + vVec[0] * vv,
+      origin[1] + uVec[1] * uu + vVec[1] * vv,
+      origin[2] + uVec[2] * uu + vVec[2] * vv
+    );
+    const stroke = (pts, w = 1, col = m.line) => {
+      let ok = true;
+      const q = pts.map(p => linePt(p[0], p[1]));
+      if (q.some(p => !p)) return;
+      ctx.strokeStyle = mixColor(col, HAZE, fog);
+      ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y);
+      for (let i = 1; i < q.length; i++) ctx.lineTo(q[i].x, q[i].y);
+      ctx.stroke();
+    };
+
+    if (type === 'plank') {
+      stroke([[0, 0.34], [1, 0.34]], 1.2);
+      stroke([[0, 0.67], [1, 0.67]], 1.2);
+      stroke([[0.33, 0], [0.33, 1]], 1);
+      stroke([[0.67, 0], [0.67, 1]], 1);
+    } else if (type === 'log') {
+      stroke([[0, 0.22], [1, 0.22]], 1.1, m.line);
+      stroke([[0, 0.52], [1, 0.52]], 1.1, m.line);
+      stroke([[0, 0.8], [1, 0.8]], 1.1, m.line);
+      stroke([[0.2, 0], [0.2, 1]], 0.8, m.line);
+      stroke([[0.75, 0], [0.75, 1]], 0.8, m.line);
+    } else if (type === 'brick') {
+      stroke([[0, 0.33], [1, 0.33]], 1.3, m.line);
+      stroke([[0, 0.66], [1, 0.66]], 1.3, m.line);
+      stroke([[0.5, 0], [0.5, 0.33]], 1.3, m.line);
+      stroke([[0.25, 0.33], [0.25, 0.66]], 1.3, m.line);
+      stroke([[0.75, 0.33], [0.75, 0.66]], 1.3, m.line);
+      stroke([[0.5, 0.66], [0.5, 1]], 1.3, m.line);
+    } else if (type === 'stone') {
+      stroke([[0, 0.5], [1, 0.5]], 1.1, m.line);
+      stroke([[0.5, 0], [0.5, 0.5]], 1.1, m.line);
+      stroke([[0.25, 0.5], [0.25, 1]], 1.1, m.line);
+      stroke([[0.75, 0.5], [0.75, 1]], 1.1, m.line);
+    } else if (type === 'hut') {
+      stroke([[0, 0.72], [1, 0.72]], 1.5, '#5c3a20');
+      stroke([[0.5, 0.15], [0.5, 0.65]], 1.4, '#5c3a20');
+      stroke([[0.25, 0.4], [0.75, 0.4]], 1.4, '#5c3a20');
+    } else if (type === 'warehouse') {
+      stroke([[0.18, 0.15], [0.82, 0.15], [0.82, 0.85], [0.18, 0.85], [0.18, 0.15]], 1.5, m.line);
+      stroke([[0.18, 0.15], [0.82, 0.85]], 1.2, m.line);
+    } else if (type === 'forge') {
+      stroke([[0.25, 0.2], [0.75, 0.2], [0.75, 0.65], [0.25, 0.65], [0.25, 0.2]], 2, '#ffab4d');
+      stroke([[0.35, 0.35], [0.65, 0.35], [0.65, 0.6], [0.35, 0.6], [0.35, 0.35]], 1.5, '#ffdf80');
+    } else if (type === 'hospital') {
+      stroke([[0.42, 0.2], [0.58, 0.2], [0.58, 0.42], [0.8, 0.42], [0.8, 0.58], [0.58, 0.58], [0.58, 0.8], [0.42, 0.8], [0.42, 0.58], [0.2, 0.58], [0.2, 0.42], [0.42, 0.42], [0.42, 0.2]], 1.7, '#d34d42');
+    } else if (type === 'barn') {
+      stroke([[0.2, 0.1], [0.8, 0.1], [0.8, 0.85], [0.2, 0.85], [0.2, 0.1]], 1.5, m.line);
+      stroke([[0.2, 0.1], [0.8, 0.85]], 1.2, m.line);
+    } else if (type === 'garden') {
+      for (const uu of [0.2, 0.4, 0.6, 0.8]) stroke([[uu, 0.18], [uu, 0.82]], 1.2, '#4b7b32');
+      stroke([[0, 0.5], [1, 0.5]], 1.2, '#8b6535');
+    } else if (type === 'quarry') {
+      stroke([[0, 0.4], [0.4, 0.7], [0.7, 0.35], [1, 0.62]], 1.5, m.line);
+    }
+    if (shade !== 'light') {
+      ctx.strokeStyle = 'rgba(45,30,18,0.2)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p00.x, p00.y); ctx.lineTo(p01.x, p01.y);
+      ctx.lineTo(p11.x, p11.y); ctx.lineTo(p10.x, p10.y);
+      ctx.closePath(); ctx.stroke();
+    }
+  }
+
+  const SUN = [Math.sin(0.85), 0.35, Math.cos(0.85)];
+  const SUN_LEN = Math.hypot(SUN[0], SUN[1], SUN[2]);
+  const SUN_DIR = SUN.map(v => v / SUN_LEN);
+
+  function drawBlock(b) {
+    const x0 = b.gx * CELL, x1 = x0 + CELL;
+    const z0 = b.gz * CELL, z1 = z0 + CELL;
+    const y0 = b.lv * BLOCK_H, y1 = y0 + BLOCK_H;
+    const d = Math.hypot((x0 + x1) * 0.5 - player.x, (z0 + z1) * 0.5 - player.z);
+    if (d > MAX_DIST + 4) return;
+    const fog = clamp((d - 9) / 34, 0, 0.65);
+    const faces = [];
+    const faceShade = (nx, nz) => {
+      const dot = nx * SUN_DIR[0] + nz * SUN_DIR[2];
+      return dot > 0.12 ? 'light' : (dot < -0.12 ? 'dark' : 'mid');
+    };
+    if (player.x < x0) faces.push({ o: [x0, y0, z0], u: [0, 0, CELL], v: [0, BLOCK_H, 0], s: faceShade(-1, 0) });
+    if (player.x > x1) faces.push({ o: [x1, y0, z1], u: [0, 0, -CELL], v: [0, BLOCK_H, 0], s: faceShade(1, 0) });
+    if (player.z < z0) faces.push({ o: [x1, y0, z0], u: [-CELL, 0, 0], v: [0, BLOCK_H, 0], s: faceShade(0, -1) });
+    if (player.z > z1) faces.push({ o: [x0, y0, z1], u: [CELL, 0, 0], v: [0, BLOCK_H, 0], s: faceShade(0, 1) });
+    if (eyeY > y1) faces.push({ o: [x0, y1, z0], u: [CELL, 0, 0], v: [0, 0, CELL], s: 'light', top: true });
+    for (const f of faces) {
+      if (f.top && b.type === 'log') {
+        drawLogTop(x0, y1, z0, fog);
+      } else {
+        drawFace(f.o, f.u, f.v, b.type, f.s, fog);
+      }
+    }
+  }
+
+  function drawLogTop(x0, y1, z0, fog) {
+    const c = projectPoint(x0 + CELL / 2, y1, z0 + CELL / 2);
+    if (!c) return;
+    const r = CELL * 0.5 * focal / c.depth;
+    if (r < 2) return;
+    const m = MATS.log;
+    ctx.fillStyle = mixColor(m.light, HAZE, fog);
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, r * 0.9, r * 0.55, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = mixColor(m.line, HAZE, fog); ctx.lineWidth = 1.2;
+    for (const k of [0.75, 0.5, 0.25]) {
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, r * 0.9 * k, r * 0.55 * k, 0, 0, TAU); ctx.stroke();
+    }
+  }
+
+  function drawPlotProps(p, t) {
+    const { x, z, r } = p;
+    const d = Math.hypot(x - player.x, z - player.z);
+    if (d > MAX_DIST + 5) return;
+    const fog = clamp((d - 9) / 32, 0, 0.6);
+    const posts = 10;
+    let prevTop = null;
+    for (let i = 0; i <= posts; i++) {
+      const a = i / posts * TAU + p.seed;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      const base = projectPoint(px, 0, pz), top = projectPoint(px, 0.95, pz);
+      if (base && top) {
+        const w = Math.max(1.5, 0.08 * focal / base.depth);
+        ctx.strokeStyle = mixColor('#7a5434', HAZE, fog);
+        ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+        ctx.fillStyle = mixColor(p.populated ? '#e6b64b' : '#90c45e', HAZE, fog);
+        ctx.beginPath(); ctx.arc(top.x, top.y, Math.max(2.5, w), 0, TAU); ctx.fill();
+        if (prevTop) {
+          ctx.strokeStyle = p.populated ? 'rgba(222,168,54,0.8)' : 'rgba(130,178,78,0.85)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(prevTop.x, prevTop.y + 5); ctx.lineTo(top.x, top.y + 5); ctx.stroke();
+        }
+        prevTop = top;
+      }
+    }
+    // Флагшток в центре площадки
+    const b = projectPoint(x, 0, z), top = projectPoint(x, 3.3, z);
+    if (b && top) {
+      const w = Math.max(1.5, 0.06 * focal / b.depth);
+      ctx.strokeStyle = mixColor('#6b4a32', HAZE, fog);
+      ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+      const wave = Math.sin(t * 3 + p.seed) * 0.12;
+      const tip = projectPoint(x + 1.1, 3.0 + wave, z);
+      const low = projectPoint(x + 0.05, 2.45, z);
+      if (tip && low) {
+        ctx.fillStyle = mixColor(p.populated ? '#e6b64b' : '#d8734a', HAZE, fog);
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(low.x, low.y);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  function drawSapling(o) {
+    const p = projectPoint(o.x, 0, o.z), tip = projectPoint(o.x, 0.2 + o.grow * 1.4, o.z);
+    if (!p || !tip || p.depth > MAX_DIST) return;
+    const s = focal / p.depth;
+    ctx.strokeStyle = '#6b4a32'; ctx.lineWidth = Math.max(1, 0.04 * s);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+    ctx.fillStyle = '#68a94e';
+    ctx.beginPath(); ctx.arc(tip.x, tip.y, Math.max(2, (0.12 + o.grow * 0.22) * s), 0, TAU); ctx.fill();
+  }
+
+  function drawBuildSite(s, t) {
+    const x = (s.gx + 0.5) * CELL, z = (s.gz + 0.5) * CELL;
+    const h = 0.2 + s.progress * (BLOCK_H - 0.2);
+    const p = projectPoint(x, 0, z), top = projectPoint(x, h, z);
+    if (!p || !top || p.depth > MAX_DIST) return;
+    const c = RES[s.type], sc = focal / p.depth;
+    ctx.fillStyle = c.mid;
+    ctx.globalAlpha = 0.65;
+    ctx.fillRect(p.x - 0.7 * sc, top.y, 1.4 * sc, p.y - top.y);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#6b4a25'; ctx.lineWidth = Math.max(1, 0.04 * sc);
+    ctx.strokeRect(p.x - 0.7 * sc, top.y, 1.4 * sc, p.y - top.y);
+    ctx.fillStyle = '#fff5d6';
+    ctx.font = 'bold ' + Math.max(9, Math.min(13, 0.35 * sc)) + 'px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(c.name + ' ' + Math.floor(s.progress * 100) + '%', p.x, top.y - 6);
+    ctx.textAlign = 'start';
+  }
+
+  function drawFire(f, t) {
+    const x = (f.gx + 0.5) * CELL, z = (f.gz + 0.5) * CELL;
+    const p = projectPoint(x, 0, z);
+    if (!p || p.depth > MAX_DIST) return;
+    const s = focal / p.depth;
+    const flick = 0.85 + Math.sin(t * 11 + f.gx * 3 + f.gz) * 0.15;
+    ctx.fillStyle = 'rgba(255,140,40,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(p.x - 0.3 * s, p.y);
+    ctx.quadraticCurveTo(p.x - 0.35 * s, p.y - 0.55 * s * flick, p.x, p.y - 1.1 * s * flick);
+    ctx.quadraticCurveTo(p.x + 0.35 * s, p.y - 0.55 * s * flick, p.x + 0.3 * s, p.y);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,228,120,0.9)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y - 0.22 * s, 0.14 * s, 0.32 * s * flick, 0, 0, TAU); ctx.fill();
+  }
+
+  function drawAnimal(an, t) {
+    const p = projectPoint(an.x, 0, an.z);
+    if (!p || p.depth > MAX_DIST + 4) return;
+    const s = focal / p.depth;
+    if (s < 3) return;
+    ctx.fillStyle = 'rgba(35,55,25,0.2)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 0.32 * s, 0.09 * s, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f0e3c8';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y - 0.32 * s, 0.3 * s, 0.22 * s, 0, 0, TAU); ctx.fill();
+    const hd = projectPoint(an.x + Math.sin(an.angle) * 0.32, 0.5, an.z + Math.cos(an.angle) * 0.32);
+    if (hd) {
+      ctx.beginPath(); ctx.arc(hd.x, hd.y, 0.13 * s, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#5b4634';
+      ctx.beginPath(); ctx.arc(hd.x + 0.06 * s, hd.y - 0.07 * s, 0.025 * s, 0, TAU); ctx.fill();
+    }
+  }
+
+  function drawThreat(th, t) {
+    const alt = th.kind === 'bats' ? 2.1 + Math.sin(t * 5) * 0.5 : 0.6;
+    const p = projectPoint(th.x, alt, th.z);
+    if (!p || p.depth > MAX_DIST + 8) return;
+    const s = focal / p.depth;
+    if (th.kind === 'cataclysm') {
+      ctx.fillStyle = 'rgba(65,72,90,0.55)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 4.5 * s * 0.2, 3.2 * s, 1.1 * s, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(190,225,255,0.8)'; ctx.lineWidth = Math.max(1, 0.04 * s);
+      for (let i = 0; i < 8; i++) {
+        const ox = Math.sin(t * 3 + i * 2.3) * 2.6 * s;
+        const oy = ((t * 4 + i * 0.7) % 2 - 1) * 1.6 * s;
+        ctx.beginPath(); ctx.moveTo(p.x + ox, p.y + oy); ctx.lineTo(p.x + ox - 0.1 * s, p.y + oy + 0.35 * s); ctx.stroke();
+      }
+      return;
+    }
+    if (th.kind === 'bats') {
+      ctx.fillStyle = '#362c3c';
+      for (let i = -2; i <= 2; i++) {
+        const bx = p.x + i * 0.35 * s, by = p.y + Math.sin(t * 9 + i) * 0.2 * s;
+        const flap = Math.sin(t * 14 + i) * 0.18 * s;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - 0.26 * s, by - flap);
+        ctx.lineTo(bx - 0.13 * s, by + 0.1 * s);
+        ctx.lineTo(bx + 0.13 * s, by + 0.1 * s);
+        ctx.lineTo(bx + 0.26 * s, by - flap);
+        ctx.closePath(); ctx.fill();
+      }
+      return;
+    }
+    // Волки
+    ctx.fillStyle = '#5c5750';
+    for (let i = -1; i <= 1; i++) {
+      const wx = p.x + i * 0.7 * s, wy = p.y + Math.sin(t * 7 + i) * 0.04 * s;
+      ctx.beginPath(); ctx.ellipse(wx, wy - 0.3 * s, 0.38 * s, 0.22 * s, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(wx - 0.3 * s, wy - 0.5 * s, 0.15 * s, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#d94b3a';
+      ctx.beginPath(); ctx.arc(wx - 0.36 * s, wy - 0.54 * s, 0.03 * s, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#5c5750';
+    }
+  }
+
+  function drawCitizen(c, t) {
+    const p = projectPoint(c.x, 0, c.z), head = projectPoint(c.x, 1.12, c.z);
+    if (!p || !head || p.depth > MAX_DIST + 4) return;
+    const s = focal / p.depth;
+    if (s < 3) return;
+    const fog = clamp((p.depth - 9) / 34, 0, 0.6);
+    const step = Math.sin(t * c.speed * 7 + c.phase);
+    ctx.fillStyle = 'rgba(35,55,25,0.22)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 0.24 * s, 0.08 * s, 0, 0, TAU); ctx.fill();
+    // Ноги
+    ctx.strokeStyle = mixColor('#4b3c31', HAZE, fog);
+    ctx.lineWidth = Math.max(1, 0.06 * s);
+    ctx.beginPath();
+    ctx.moveTo(p.x - 0.06 * s, p.y - 0.42 * s);
+    ctx.lineTo(p.x - 0.07 * s + step * 0.12 * s, p.y);
+    ctx.moveTo(p.x + 0.06 * s, p.y - 0.42 * s);
+    ctx.lineTo(p.x + 0.07 * s - step * 0.12 * s, p.y);
+    ctx.stroke();
+    // Тело
+    const topY = head.y + 0.18 * s, botY = p.y - 0.4 * s;
+    ctx.fillStyle = mixColor(c.coat, HAZE, fog);
+    ctx.beginPath();
+    ctx.moveTo(p.x - 0.13 * s, topY);
+    ctx.lineTo(p.x + 0.13 * s, topY);
+    ctx.lineTo(p.x + 0.16 * s, botY);
+    ctx.lineTo(p.x - 0.16 * s, botY);
+    ctx.closePath(); ctx.fill();
+    // Голова
+    const hr = 0.13 * s;
+    ctx.fillStyle = mixColor('#e9be96', HAZE, fog);
+    ctx.beginPath(); ctx.arc(head.x, head.y, hr, 0, TAU); ctx.fill();
+    if (c.hat) {
+      ctx.fillStyle = mixColor('#6b4a32', HAZE, fog);
+      ctx.beginPath(); ctx.ellipse(head.x, head.y - hr * 0.7, hr * 1.3, hr * 0.4, 0, 0, TAU); ctx.fill();
+    }
+  }
+
+  function inPlotCell(t) {
+    return plots.some(p => inRadius((t.gx + 0.5) * CELL, (t.gz + 0.5) * CELL, p));
+  }
+
+  function drawAimLabel(t) {
+    let text = '', color = '#d9f5be';
+    if (!t) { return; }
+    if (inventory[selected] <= 0) { text = 'Нет материала — магазин (E)'; color = '#ffc4b4'; }
+    else if (buildings.has(gkey(t.gx, t.gz, t.lv))) { text = 'Место занято'; color = '#ffc4b4'; }
+    else if (plot && !plot.populated && !inPlotCell(t)) { text = 'Вне площадки города'; color = '#ffe0a3'; }
+    else if (plot && !plot.populated) { text = 'В площадке — можно строить'; color = '#d9f5be'; }
+    else { text = 'Поставить блок'; color = '#e9f6d8'; }
+    ctx.font = 'bold 12px "Trebuchet MS", Verdana, sans-serif';
+    const w = ctx.measureText(text).width + 18;
+    const x = cx - w / 2, y = cy + 20;
+    ctx.fillStyle = 'rgba(35,48,28,0.72)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, 22, 8);
+    else ctx.rect(x, y, w, 22);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, y + 11);
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawPreview() {
+    const t = targetPreview;
+    if (!t || shopOpen || craftOpen) return;
+    const ok = targetValid(t);
+    const x0 = t.gx * CELL, x1 = x0 + CELL;
+    const z0 = t.gz * CELL, z1 = z0 + CELL;
+    const y0 = t.lv * BLOCK_H, y1 = y0 + BLOCK_H;
+    const top = [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+    drawWorldPoly(top, ok ? 'rgba(190,240,140,0.32)' : 'rgba(230,90,70,0.28)', ok ? 'rgba(160,230,100,0.95)' : 'rgba(240,100,80,0.95)', 2);
+    const edges = [
+      [[x0, y0, z0], [x0, y1, z0]], [[x1, y0, z0], [x1, y1, z0]],
+      [[x1, y0, z1], [x1, y1, z1]], [[x0, y0, z1], [x0, y1, z1]],
+      [[x0, y0, z0], [x1, y0, z0]], [[x1, y0, z0], [x1, y0, z1]],
+      [[x1, y0, z1], [x0, y0, z1]], [[x0, y0, z1], [x0, y0, z0]]
+    ];
+    ctx.strokeStyle = ok ? 'rgba(190,245,140,0.72)' : 'rgba(240,110,90,0.72)';
+    ctx.lineWidth = 1.3;
+    for (const [a, b] of edges) {
+      const pa = projectPoint(a[0], a[1], a[2]), pb = projectPoint(b[0], b[1], b[2]);
+      if (!pa || !pb) continue;
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+    }
+    drawAimLabel(t);
+  }
+
+  function render(t) {
+    lastT = t;
+    sinY = Math.sin(player.yaw); cosY = Math.cos(player.yaw);
+    sinP = Math.sin(player.pitch); cosP = Math.cos(player.pitch);
+    horizonY = cy + Math.tan(player.pitch) * focal;
+    eyeY = player.y + EYE_H + Math.sin(player.bob) * 0.045 * player.bobAmp;
+    if (shake > 0) {
+      ctx.save();
+      ctx.translate(Math.sin(t * 42) * shake * 7, Math.cos(t * 37) * shake * 5);
+    }
+
+    drawSky(t);
+    drawGroundFeatures();
+    collectGrass(t);
+
+    const bandStep = MAX_DIST / BANDS;
+    const items = [];
+    const add = (x, z, draw, extra = 0) => {
+      const d = Math.hypot(x - player.x, z - player.z);
+      if (d > MAX_DIST + 8) return;
+      const band = Math.min(BANDS - 1, Math.floor(d / bandStep));
+      items.push({ d, band, draw });
+    };
+    for (const o of trees) add(o.x, o.z, () => drawTree(o, t));
+    for (const o of saplings) add(o.x, o.z, () => drawSapling(o));
+    for (const o of bushes) add(o.x, o.z, () => drawBush(o));
+    for (const o of rocks) add(o.x, o.z, () => drawRock(o));
+    for (const b of buildings.values()) add((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, () => drawBlock(b));
+    for (const s of buildSites) add((s.gx + 0.5) * CELL, (s.gz + 0.5) * CELL, () => drawBuildSite(s, t));
+    for (const f of fires) add((f.gx + 0.5) * CELL, (f.gz + 0.5) * CELL, () => drawFire(f, t));
+    for (const an of animals) add(an.x, an.z, () => drawAnimal(an, t));
+    for (const c of citizens) add(c.x, c.z, () => drawCitizen(c, t));
+    for (const th of threats) add(th.x, th.z, () => drawThreat(th, t));
+    for (const p of plots) add(p.x, p.z, () => drawPlotProps(p, t));
+
+    for (let b = BANDS - 1; b >= 0; b--) {
+      const list = items.filter(it => it.band === b).sort((p, q) => q.d - p.d);
+      for (const it of list) it.draw();
+      drawGrassBand(b);
+    }
+    drawPreview();
+    if (shake > 0) ctx.restore();
+
+    const v = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.32, cx, cy, Math.max(W, H) * 0.72);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(18,32,16,0.28)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    update(dt, now / 1000);
+    render(now / 1000);
+    requestAnimationFrame(loop);
+  }
+  buildShop();
+  updateUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
