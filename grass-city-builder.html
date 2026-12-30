@@ -394,8 +394,26 @@
     .welfare-fill { height: 100%; background: linear-gradient(90deg, #e0b34d, #79b457); width: 0%; transition: width 0.3s; }
 
     /* Окно крафта */
-    #craftOverlay { display: none; }
-    #craftOverlay.open { display: flex; }
+    #craftOverlay, #warehouseOverlay { display: none; }
+    #craftOverlay.open, #warehouseOverlay.open { display: flex; }
+    .warehouse-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+      margin: 14px 0;
+      text-align: left;
+    }
+    .wh-item {
+      background: #fffdf8;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .wh-item .chip { width: 26px; height: 26px; flex: none; }
+    .wh-item .wh-info { flex: 1; font-size: 12px; }
+    .wh-item .wh-info b { display: block; font-size: 14px; }
+    .wh-item button { padding: 4px 8px; font-size: 11px; }
     #craftOverlay .panel { width: min(880px, 97vw); padding: 18px 20px; }
     .craft-layout {
       display: grid;
@@ -504,7 +522,7 @@
     <div class="title">Город в траве</div>
     <div class="line"><span>Ходьба / прыжок</span><b><kbd>WASD</kbd> <kbd>Space</kbd></b></div>
     <div class="line"><span>Обзор</span><b>мышь / стрелки</b></div>
-    <div class="line"><span>Магазин / крафт</span><b><kbd>E</kbd> / <kbd>C</kbd></b></div>
+    <div class="line"><span>Магазин / крафт / склад</span><b><kbd>E</kbd> / <kbd>C</kbd> / <kbd>T</kbd></b></div>
     <div class="line"><span>Поставить / убрать</span><b>ЛКМ / ПКМ</b></div>
     <div class="line"><span>Выбор предмета</span><b><kbd>1–9</kbd> / колесо</b></div>
     <div class="line"><span>Место / заселить</span><b><kbd>K</kbd> / <kbd>G</kbd></b></div>
@@ -546,6 +564,20 @@
   <div id="hotbar"></div>
 
   <div id="hint">Кликни по полю, чтобы управлять мышью, и нажми <kbd>K</kbd> для поиска места под город</div>
+
+  <div class="overlay" id="warehouseOverlay">
+    <div class="panel">
+      <div class="shop-head">
+        <div><h2>Склад города</h2><div class="purse">Жители несут сюда брёвна и кирпичи. Бери всё для других городов.</div></div>
+        <button class="small" id="closeWarehouse">Закрыть (T)</button>
+      </div>
+      <div class="warehouse-grid" id="warehouseGrid"></div>
+      <div class="shop-foot">
+        <span><kbd>T</kbd> или <kbd>Esc</kbd> — закрыть склад</span>
+        <button class="primary" id="takeAllBtn">Забрать всё</button>
+      </div>
+    </div>
+  </div>
 
   <div class="overlay" id="shopOverlay">
     <div class="panel">
@@ -606,14 +638,15 @@
         <div><kbd>мышь</kbd> оглядеться</div>
         <div><kbd>E</kbd> магазин материалов</div>
         <div><kbd>C</kbd> крафт 3×3</div>
+        <div><kbd>T</kbd> зайти на склад и забрать ресурсы</div>
         <div><kbd>ЛКМ</kbd> поставить, <kbd>ПКМ</kbd> убрать</div>
-        <div><kbd>K</kbd> найти место для города</div>
-        <div><kbd>G</kbd> заселить город (нужна изба)</div>
+        <div><kbd>K</kbd> найти место 1000×1000 блоков</div>
+        <div><kbd>G</kbd> заселить город (нужна центр. изба)</div>
         <div><kbd>V</kbd> рубить деревья / добывать камень и глину</div>
         <div><kbd>F</kbd> тушить пожар / отбить угрозу</div>
         <div><kbd>1–9</kbd> выбор предмета</div>
       </div>
-      <p><b>Путь города:</b> найди место (<kbd>K</kbd>) → сруби брёвна и скрафти <b>избу</b> в сетке 3×3 (<kbd>C</kbd>) → поставь её на площадке и засели (<kbd>G</kbd>). Жители начнут работать сами, но ресурсы попадут в твой инвентарь только после постройки <b>склада</b>. Благосостояние расширяет площадку и ускоряет склад. Берегись волков, летучих мышей, катаклизмов, пожаров и болезней — кузница даёт инструменты, больница лечит <b>−10 больных/сек</b>.</p>
+      <p><b>Путь города:</b> найди площадку <b>1000×1000 блоков</b> (<kbd>K</kbd>) → в центре поставь <b>центральную избу</b> из брёвен (крафт <kbd>C</kbd>), без неё это не город → построй <b>склад</b> и засели город (<kbd>G</kbd>). Деревья и камни растут прямо в городе: жители рубят деревья → брёвна, дробят камни и глину → кирпичи и несут на склад. Подойди к складу и нажми <kbd>T</kbd>, чтобы забрать всё для построек других городов. Благосостояние ускоряет работу и расширяет жилую зону. Берегись волков, летучих мышей, катаклизмов, пожаров и болезней — кузница даёт инструменты, больница лечит <b>−10 больных/сек</b>.</p>
       <button class="primary" id="startBtn">Начать игру</button>
     </div>
   </div>
@@ -643,12 +676,15 @@
   const EYE_H = 1.62;
   const CELL = 1.8;
   const BLOCK_H = 1.35;
-  const WORLD_LIMIT = 42;
-  const MAX_DIST = 38;
+  const PLOT_BLOCKS = 1000;                  // площадка города: 1000 × 1000 блоков
+  const PLOT_HALF = PLOT_BLOCKS / 2 * CELL;  // 900 м от центра до каждой стороны
+  const WORLD_LIMIT = PLOT_HALF + 80;        // границы поля в метрах
+  const MAX_DIST = 68;
+  const CHUNK_M = 24;                        // процедурный чанк природы
   const BANDS = 13;
   const SHADES = 5;
   const FOG_STEPS = 5;
-  const REACH = 16;
+  const REACH = 18;
   const REQUIRED_BLOCKS = 6;
   const GOAL_CITIES = 3;
 
@@ -684,8 +720,9 @@
   const RECIPES = [
     { id: 'planks',  out: 'plank', count: 4, grid: R('L..', '...', '...'), map: { L: 'log' }, hint: '1 бревно → 4 доски' },
     { id: 'bricks',  out: 'brick', count: 4, grid: R('CC.', 'CS.', '...'), map: { C: 'clay', S: 'sand' }, hint: '3 глины + 1 песок' },
-    { id: 'hut',     out: 'hut', count: 1, grid: R('LLL', 'L.L', '.L.'), map: { L: 'log' }, hint: '6 брёвен — для заселения города' },
-    { id: 'warehouse', out: 'warehouse', count: 1, grid: R('P.P', 'P.P', 'LLL'), map: { P: 'plank', L: 'log' }, hint: '5 досок + 3 бревна — приём ресурсов жителей' },
+    { id: 'stonebricks', out: 'brick', count: 3, grid: R('SS.', '...', '...'), map: { S: 'stone' }, hint: '2 камня → 3 кирпича (дробят жители)' },
+    { id: 'hut',     out: 'hut', count: 1, grid: R('LLL', 'L.L', '.L.'), map: { L: 'log' }, hint: '6 брёвен — центральная изба' },
+    { id: 'warehouse', out: 'warehouse', count: 1, grid: R('P.P', 'P.P', 'LLL'), map: { P: 'plank', L: 'log' }, hint: '5 досок + 3 бревна — склад для ресурсов жителей' },
     { id: 'forge',   out: 'forge', count: 1, grid: R('.S.', 'B.B', 'LLL'), map: { S: 'stone', B: 'brick', L: 'log' }, hint: '1 камень, 2 кирпича, 3 бревна — инструменты' },
     { id: 'tool',    out: 'tool', count: 1, needsForge: true, grid: R('SSS', '.P.', '.P.'), map: { S: 'stone', P: 'plank' }, hint: '3 камня + 2 доски, нужна кузница' },
     { id: 'hospital',out: 'hospital', count: 1, grid: R('PCP', 'P.P', 'BSB'), map: { P: 'plank', C: 'clay', B: 'brick', S: 'stone' }, hint: '4 доски, 1 глина, 2 кирпича, 1 камень — лечит 10 больных/сек' },
@@ -727,58 +764,124 @@
     return BASE_GREENS.map(c => mixColor(c, HAZE, step / FOG_STEPS));
   });
 
-  // --- Мир ---
-  const tufts = [];
-  for (let x = -44; x <= 44; x += 0.75) {
-    for (let z = -44; z <= 44; z += 0.75) {
-      if (rnd() < 0.04) continue;
-      const tx = x + (rnd() - 0.5) * 0.48;
-      const tz = z + (rnd() - 0.5) * 0.48;
-      const patch = Math.sin(tx * 0.13) * Math.cos(tz * 0.11) + 0.5 * Math.sin((tx + tz) * 0.07);
-      const h = (0.38 + rnd() * 0.42) * (0.88 + 0.2 * patch);
-      const shade = Math.floor(clamp((patch + 1.3) / 2.6 + (rnd() - 0.5) * 0.55, 0, 0.999) * SHADES);
-      tufts.push({
-        x: tx, z: tz, h, shade,
-        w: 0.045 + rnd() * 0.035,
-        lean: (rnd() - 0.5) * 0.22,
-        phase: rnd() * TAU,
-        flower: rnd() < 0.035 ? Math.floor(rnd() * 4) : -1
-      });
-    }
+  // --- Процедурный мир на всё поле 1000×1000+ блоков ---
+  function hash(a, b, salt = 0) {
+    let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(salt | 0, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
-
-  let trees = [], rocks = [], bushes = [], patches = [];
   const clouds = Array.from({ length: 9 }, () => ({
     az: rnd() * TAU, el: 0.18 + rnd() * 0.42,
     scale: 0.6 + rnd() * 0.9, speed: 0.004 + rnd() * 0.006
   }));
 
-  function generateNature() {
-    trees = []; rocks = []; bushes = []; patches = [];
-    for (let i = 0; i < 70 && trees.length < 40; i++) {
-      const a = rnd() * TAU, r = 6 + rnd() * 33;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 4.4)) continue;
-      trees.push({ x, z, h: 3.6 + rnd() * 2.4, r: 0.32 + rnd() * 0.16, seed: rnd() * 100 });
+  let tufts = [], patches = [];
+  let grassOriginX = 0, grassOriginZ = 0;
+  let trees = [], rocks = [], bushes = [], extraTrees = [];
+  const chunks = new Map(), harvested = new Set();
+  let nearChunkKey = '';
+
+  function buildGrass(ox, oz) {
+    grassOriginX = ox; grassOriginZ = oz;
+    tufts = []; patches = [];
+    for (let dx = -48; dx <= 48; dx += 0.78) {
+      for (let dz = -48; dz <= 48; dz += 0.78) {
+        const gx = Math.round((ox + dx) * 10), gz = Math.round((oz + dz) * 10);
+        if (hash(gx, gz, 1) < 0.04) continue;
+        const tx = ox + dx + (hash(gx, gz, 2) - 0.5) * 0.48;
+        const tz = oz + dz + (hash(gx, gz, 3) - 0.5) * 0.48;
+        const patch = Math.sin(tx * 0.13) * Math.cos(tz * 0.11) + 0.5 * Math.sin((tx + tz) * 0.07);
+        const h = (0.38 + hash(gx, gz, 4) * 0.42) * (0.88 + 0.2 * patch);
+        const shade = Math.floor(clamp((patch + 1.3) / 2.6 + (hash(gx, gz, 5) - 0.5) * 0.55, 0, 0.999) * SHADES);
+        tufts.push({
+          x: tx, z: tz, h, shade,
+          w: 0.045 + hash(gx, gz, 6) * 0.035,
+          lean: (hash(gx, gz, 7) - 0.5) * 0.22,
+          phase: hash(gx, gz, 8) * TAU,
+          flower: hash(gx, gz, 9) < 0.035 ? Math.floor(hash(gx, gz, 10) * 4) : -1
+        });
+      }
     }
-    for (let i = 0; i < 32; i++) {
-      const a = rnd() * TAU, r = 5 + rnd() * 33;
-      rocks.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, size: 0.35 + rnd() * 0.55 });
-    }
-    for (let i = 0; i < 36; i++) {
-      const a = rnd() * TAU, r = 5 + rnd() * 33;
-      bushes.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, size: 0.5 + rnd() * 0.55 });
-    }
-    for (let i = 0; i < 42; i++) {
-      const a = rnd() * TAU, r = rnd() * 36;
-      patches.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: 1.6 + rnd() * 3.4, dark: rnd() > 0.45 });
+    for (let i = 0; i < 44; i++) {
+      patches.push({
+        x: ox + (hash(i, Math.round(ox), 41) - 0.5) * 92,
+        z: oz + (hash(i, Math.round(oz), 42) - 0.5) * 92,
+        r: 1.6 + hash(i, Math.round(ox + oz), 43) * 3.4,
+        dark: hash(i, Math.round(ox - oz), 44) > 0.45
+      });
     }
   }
-  generateNature();
+
+  function buildChunk(cx, cz) {
+    const key = cx + ',' + cz;
+    if (chunks.has(key)) return chunks.get(key);
+    const x0 = cx * CHUNK_M, z0 = cz * CHUNK_M;
+    const ch = { trees: [], rocks: [], bushes: [] };
+    for (let i = 0; i < 3; i++) {
+      const k = key + ':t' + i;
+      if (hash(cx, cz, 100 + i) < 0.68 && !harvested.has(k)) {
+        ch.trees.push({ key: k, x: x0 + hash(cx, cz, 110 + i) * CHUNK_M,
+          z: z0 + hash(cx, cz, 120 + i) * CHUNK_M,
+          h: 3.6 + hash(cx, cz, 130 + i) * 2.4,
+          r: 0.32 + hash(cx, cz, 140 + i) * 0.16,
+          seed: hash(cx, cz, 150 + i) * 100 });
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const k = key + ':r' + i;
+      if (hash(cx, cz, 200 + i) < 0.6 && !harvested.has(k)) {
+        ch.rocks.push({ key: k, x: x0 + hash(cx, cz, 210 + i) * CHUNK_M,
+          z: z0 + hash(cx, cz, 220 + i) * CHUNK_M,
+          size: 0.35 + hash(cx, cz, 230 + i) * 0.55 });
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      ch.bushes.push({ x: x0 + hash(cx, cz, 310 + i) * CHUNK_M,
+        z: z0 + hash(cx, cz, 320 + i) * CHUNK_M,
+        size: 0.5 + hash(cx, cz, 330 + i) * 0.55 });
+    }
+    chunks.set(key, ch);
+    return ch;
+  }
+
+  function rebuildNearbyNature() {
+    const pcx = Math.floor(player.x / CHUNK_M), pcz = Math.floor(player.z / CHUNK_M);
+    const key = pcx + ',' + pcz;
+    if (key === nearChunkKey) return;
+    nearChunkKey = key;
+    trees = [...extraTrees]; rocks = []; bushes = [];
+    const rad = Math.ceil(MAX_DIST / CHUNK_M) + 1;
+    for (let dx = -rad; dx <= rad; dx++) {
+      for (let dz = -rad; dz <= rad; dz++) {
+        if (Math.hypot(dx, dz) > rad + 0.5) continue;
+        const ch = buildChunk(pcx + dx, pcz + dz);
+        trees.push(...ch.trees); rocks.push(...ch.rocks); bushes.push(...ch.bushes);
+      }
+    }
+    for (const k of chunks.keys()) {
+      const [cx, cz] = k.split(',').map(Number);
+      if (Math.hypot(cx - pcx, cz - pcz) > rad + 2) chunks.delete(k);
+    }
+  }
+
+  function harvestTree(o) {
+    if (o.key) { harvested.add(o.key); const ch = chunks.get(o.key.split(':')[0]); if (ch) ch.trees = ch.trees.filter(t => t.key !== o.key); }
+    extraTrees = extraTrees.filter(t => t !== o);
+    const i = trees.indexOf(o); if (i >= 0) trees.splice(i, 1);
+  }
+  function harvestRock(o) {
+    if (o.key) { harvested.add(o.key); const ch = chunks.get(o.key.split(':')[0]); if (ch) ch.rocks = ch.rocks.filter(r => r.key !== o.key); }
+    const i = rocks.indexOf(o); if (i >= 0) rocks.splice(i, 1);
+  }
+  function generateNature() {
+    chunks.clear(); harvested.clear(); extraTrees = []; nearChunkKey = '';
+    buildGrass(Math.round(player.x / 6) * 6, Math.round(player.z / 6) * 6);
+    rebuildNearbyNature();
+  }
 
   // --- Состояние ---
   const player = { x: 0, z: 0, y: 0, vy: 0, onGround: true, vx: 0, vz: 0, yaw: 0, pitch: -0.16, bob: 0, bobAmp: 0 };
-  let started = false, shopOpen = false, craftOpen = false, won = false, winShown = false;
+  let started = false, shopOpen = false, craftOpen = false, warehouseOpen = false, won = false, winShown = false;
   let coins = 120;
   let inventory = Object.fromEntries(MAT_KEYS.map(k => [k, 0]));
   Object.assign(inventory, { plank: 5, log: 5, brick: 3 });
@@ -788,16 +891,19 @@
   let targetPreview = null;
 
   // Экономика города и опасности
-  let cityStock = {}, welfare = 0, sick = 0, stockTimer = 0, incomeTimer = 0;
+  let cityStock = {}, unstored = {}, welfare = 0, sick = 0, stockTimer = 0;
   let fires = [], threats = [], animals = [], saplings = [], buildSites = [];
   let threatCooldown = 38, activeDanger = null, shake = 0, eventLog = [];
   let craftGrid = Array(9).fill(null), craftPick = 'log';
-  let craftHint = 2, craftHover = -1, craftHintOn = true;
+  let craftHint = 3, craftHover = -1, craftHintOn = true;
 
+  // Жители несут переработанные ресурсы на склад; без склада они ждут у центральной избы
   function addStock(k, n = 1) {
-    cityStock[k] = (cityStock[k] || 0) + n;
+    const dest = hasStructure('warehouse') ? cityStock : unstored;
+    dest[k] = (dest[k] || 0) + n;
   }
-  const stockTotal = () => Object.values(cityStock).reduce((a, b) => a + b, 0);
+  const sumObj = o => Object.values(o).reduce((a, b) => a + b, 0);
+  const stockTotal = () => sumObj(cityStock);
 
   function logEvent(text, kind = '') {
     eventLog.unshift({ text, kind, t: performance.now() });
@@ -871,23 +977,36 @@
     hintTimer = seconds;
   }
   const defaultHint = () => {
-    if (shopOpen || craftOpen || hintTimer > 0) return;
+    if (shopOpen || craftOpen || warehouseOpen || hintTimer > 0) return;
+    const wh = nearestWarehouse();
+    if (wh) { setHint('Ты у склада: нажми <kbd>T</kbd> или <kbd>E</kbd>, чтобы взять брёвна, кирпичи и другие ресурсы для других городов', 0); return; }
     if (!plot) setHint('Нажми <kbd>K</kbd>, чтобы найти место для нового города; <kbd>V</kbd> — добыча, <kbd>C</kbd> — крафт', 0);
-    else if (plot.populated) setHint('Жители работают! Построй склад для приёма ресурсов, <kbd>K</kbd> — новое место', 0);
+    else if (plot.populated) setHint('Жители перерабатывают деревья и камни в брёвна и кирпичи. Склад: <kbd>T</kbd> рядом с ним · <kbd>K</kbd> — новое место', 0);
     else {
-      const far = Math.hypot(plot.x - player.x, plot.z - player.z) > plot.r + 1.5;
-      const hasHut = countStructInPlot('hut') > 0;
+      const far = Math.hypot(plot.x - player.x, plot.z - player.z) > 22;
+      const hasCentral = hasCentralHut(plot);
       setHint(far
-        ? 'Иди к площадке (стрелка сверху). Скрафти <b>избу</b> в <kbd>C</kbd> и поставь её на площадке'
-        : (hasHut
-          ? 'Изба готова! Нажми <kbd>G</kbd>, чтобы заселить город'
-          : 'Нужна изба из 6 брёвен: крафт <kbd>C</kbd>, добыча <kbd>V</kbd>, магазин <kbd>E</kbd>'), 0);
+        ? 'Площадка 1000×1000 блоков! Иди к её центру (стрелка сверху) и поставь там <b>центральную избу</b>'
+        : (hasCentral
+          ? 'Центральная изба готова! Построй <b>склад</b> рядом с ней и нажми <kbd>G</kbd>, чтобы заселить город'
+          : 'В центре площадки нужна <b>изба</b> из 6 брёвен: крафт <kbd>C</kbd>, добыча <kbd>V</kbd>, магазин <kbd>E</kbd>'), 0);
     }
   };
 
   function fmtHintKey(s) { return '<kbd>' + s + '</kbd>'; }
   const gkey = (gx, gz, lv) => gx + ',' + gz + ',' + lv;
-  const inRadius = (x, z, p) => Math.hypot(x - p.x, z - p.z) <= p.r;
+  // Площадка города — квадрат 1000 × 1000 блоков
+  const inRadius = (x, z, p) => Math.abs(x - p.x) <= p.half && Math.abs(z - p.z) <= p.half;
+  const hasCentralHut = p => !!(p && p.centralHut && buildings.has(p.centralHut));
+  function nearestWarehouse() {
+    let best = null, bd = 3.2;
+    for (const b of buildings.values()) {
+      if (b.type !== 'warehouse' || b.lv !== 0) continue;
+      const d = Math.hypot((b.gx + 0.5) * CELL - player.x, (b.gz + 0.5) * CELL - player.z);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
 
   function countPlotBlocks() {
     if (!plot) return 0;
@@ -919,7 +1038,7 @@
   function freeCellInPlot(p = plot) {
     if (!p) return null;
     for (let tries = 0; tries < 90; tries++) {
-      const a = rnd() * TAU, d = rnd() * (p.r - 1.4);
+      const a = rnd() * TAU, d = rnd() * (p.coreR || 18);
       const gx = Math.floor((p.x + Math.cos(a) * d) / CELL);
       const gz = Math.floor((p.z + Math.sin(a) * d) / CELL);
       const k = gkey(gx, gz, 0);
@@ -976,18 +1095,21 @@
       $('compassArrow').style.opacity = '0.25';
       $('progressBar').style.width = '0%';
     } else {
-      const label = 'Город №' + plot.number;
+      const label = 'Город №' + plot.number + ' · 1000×1000 блоков';
       if (plot.populated) {
-        $('missionText').innerHTML = label + ' заселён · ' + citizens.length + ' жителей · ' + fmtHintKey('K') + ' — новое место';
+        $('missionText').innerHTML = label + ' заселён · ' + citizens.length + ' жителей · ' +
+          (hasStructure('warehouse') ? 'склад ✓' : 'нужен склад') + ' · ' + fmtHintKey('K') + ' — новое место';
         $('progressBar').style.width = Math.min(100, welfare) + '%';
       } else {
-        const hasHut = countStructInPlot('hut') > 0;
-        $('missionText').innerHTML = label + ': стройка · изба: ' + (hasHut ? 'есть ✓' : 'нет') +
-          ' · блоков: ' + n + (hasHut ? ' · ' + fmtHintKey('G') + ' — заселить' : '');
-        $('progressBar').style.width = hasHut ? '100%' : Math.min(90, n / REQUIRED_BLOCKS * 90) + '%';
+        const central = hasCentralHut(plot);
+        $('missionText').innerHTML = label + ': центр. изба ' + (central ? 'есть ✓' : 'нет') +
+          ' · склад ' + (countStructInPlot('warehouse', plot) > 0 ? 'есть ✓' : 'нет') +
+          ' · блоков: ' + n + (central ? ' · ' + fmtHintKey('G') + ' — заселить' : '');
+        $('progressBar').style.width = central ? '100%' : Math.min(90, n / REQUIRED_BLOCKS * 90) + '%';
       }
       const dx = plot.x - player.x, dz = plot.z - player.z;
-      $('compassText').textContent = 'до площадки: ' + Math.round(Math.hypot(dx, dz)) + ' м';
+      $('compassText').textContent = 'до центра: ' + Math.round(Math.hypot(dx, dz)) + ' м' +
+        (sumObj(unstored) > 0 ? ' · у избы ждёт ' + Math.floor(sumObj(unstored)) + ' ресурсов' : '');
       $('compassArrow').style.opacity = '1';
       $('compassArrow').style.transform = 'rotate(' + (wrap(Math.atan2(dx, dz) - player.yaw) * 180 / Math.PI) + 'deg)';
     }
@@ -1048,6 +1170,56 @@
     if (coins >= 10 || totalMat > 0) return;
     coins += 25; sfxBuy(); setHint('Караван помог: +25 монет'); updateUI();
   });
+
+  // --- Склад: игрок заходит и забирает ресурсы для других городов ---
+  function openWarehouse() {
+    if (!hasStructure('warehouse')) {
+      setHint('Склад ещё не построен — скрафти его (<kbd>C</kbd>) и поставь рядом с центральной избой');
+      sfxDeny(); return;
+    }
+    warehouseOpen = true;
+    $('warehouseOverlay').classList.add('open');
+    keys.clear();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    renderWarehouse();
+  }
+  function closeWarehouse() {
+    warehouseOpen = false;
+    $('warehouseOverlay').classList.remove('open');
+    keys.clear();
+    if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+    updateUI();
+  }
+  function takeStock(k, n) {
+    const have = cityStock[k] || 0;
+    if (have <= 0) return;
+    const amount = Math.min(have, n);
+    cityStock[k] -= amount;
+    inventory[k] += amount;
+    sfxBuy();
+    logEvent('Со склада взято: ' + RES[k].name + ' ×' + amount, 'good');
+    renderWarehouse(); updateUI();
+  }
+  function takeAllStock() {
+    let total = 0;
+    for (const [k, n] of Object.entries(cityStock)) {
+      if (n > 0) { inventory[k] += n; total += n; cityStock[k] = 0; }
+    }
+    if (total > 0) { sfxBuy(); logEvent('Со склада взято всё: ' + total + ' ресурсов', 'good'); }
+    renderWarehouse(); updateUI();
+  }
+  function renderWarehouse() {
+    const keys = MAT_KEYS.filter(k => (cityStock[k] || 0) > 0);
+    $('warehouseGrid').innerHTML = keys.length
+      ? keys.map(k => '<div class="wh-item"><span class="chip ' + k + '"></span>' +
+          '<div class="wh-info"><b>' + RES[k].name + ' ×' + cityStock[k] + '</b>для других городов</div>' +
+          '<button data-take="' + k + '">Взять 1</button><button data-take-all="' + k + '">Все</button></div>').join('')
+      : '<div class="wh-item"><div class="wh-info"><b>Склад пока пуст</b>Жители рубят деревья, дробят камни и глину и несут сюда брёвна и кирпичи</div></div>';
+    $('warehouseGrid').querySelectorAll('[data-take]').forEach(b => b.addEventListener('click', () => takeStock(b.dataset.take, 1)));
+    $('warehouseGrid').querySelectorAll('[data-take-all]').forEach(b => b.addEventListener('click', () => takeStock(b.dataset.takeAll, 9999)));
+  }
+  $('closeWarehouse').addEventListener('click', closeWarehouse);
+  $('takeAllBtn').addEventListener('click', takeAllStock);
 
   // --- Крафт 3×3 ---
   function mirrorGrid(g) {
@@ -1215,47 +1387,44 @@
       setHint('Сначала засели текущий город: <kbd>G</kbd>. Потом ищи новое место.');
       sfxDeny(); return;
     }
-    let best = null, bestScore = -1e9;
-    for (let i = 0; i < 18; i++) {
-      const a = i / 18 * TAU + rnd() * 0.15;
-      for (const dist of [11, 16, 21]) {
-        const x = Math.round((player.x + Math.cos(a) * dist) / CELL) * CELL;
-        const z = Math.round((player.z + Math.sin(a) * dist) / CELL) * CELL;
-        if (Math.hypot(x, z) > WORLD_LIMIT - 8) continue;
-        if (plots.some(p => Math.hypot(x - p.x, z - p.z) < 15)) continue;
-        const r = 6.1 + welfare / 100 * 5.4;
-        let obstacles = 0;
-        for (const o of trees) if (Math.hypot(o.x - x, o.z - z) < r + 1) obstacles += 2;
-        for (const o of rocks) if (Math.hypot(o.x - x, o.z - z) < r + 1) obstacles += 1.5;
-        const score = -obstacles - Math.abs(dist - 14) * 0.3 + rnd() * 0.5;
-        if (score > bestScore) { bestScore = score; best = { x, z, r }; }
-      }
+    // Площадка 1000 × 1000 блоков (900 м во все стороны от центра)
+    const centerX = Math.round(player.x / CELL) * CELL;
+    const centerZ = Math.round(player.z / CELL) * CELL;
+    if (Math.abs(centerX) + PLOT_HALF > WORLD_LIMIT || Math.abs(centerZ) + PLOT_HALF > WORLD_LIMIT) {
+      setHint('Отойди ближе к центру поля: площадке 1000×1000 блоков нужно 900 м во все стороны');
+      sfxDeny(); return;
     }
-    if (!best) { setHint('Не нашлось подходящего места — отойди от края поля'); sfxDeny(); return; }
-    const r = best.r;
-    trees = trees.filter(o => Math.hypot(o.x - best.x, o.z - best.z) > r + 0.8);
-    rocks = rocks.filter(o => Math.hypot(o.x - best.x, o.z - best.z) > r + 0.8);
-    bushes = bushes.filter(o => Math.hypot(o.x - best.x, o.z - best.z) > r + 0.8);
-    plot = { x: best.x, z: best.z, r, number: cities + 1, populated: false, seed: rnd() * TAU };
+    if (plots.some(p => Math.abs(p.x - centerX) < PLOT_BLOCKS * CELL && Math.abs(p.z - centerZ) < PLOT_BLOCKS * CELL)) {
+      setHint('Здесь уже есть площадка города — отойди на 1800 м в сторону'); sfxDeny(); return;
+    }
+    plot = {
+      x: centerX, z: centerZ,
+      half: PLOT_HALF, r: PLOT_HALF, coreR: 18,
+      number: cities + 1, populated: false, seed: rnd() * TAU
+    };
     plots.push(plot);
     sfxPlot();
-    setHint('Место для города №' + plot.number + ' найдено! Скрафти <kbd>C</kbd> избу из 6 брёвен и поставь её здесь', 7);
-    logEvent('Найдено место для города №' + plot.number, '');
+    setHint('Площадка города №' + plot.number + ' — 1000×1000 блоков! Деревья и камни остались внутри: в центре поставь <b>центральную избу</b> (<kbd>C</kbd>), рядом <b>склад</b>', 8);
+    logEvent('Площадка города №' + plot.number + ': 1000×1000 блоков', '');
     updateUI();
   }
 
-  const ROLES = ['leather', 'miner', 'wood', 'builder', 'farmer', 'herder'];
+  const ROLES = ['woodcutter', 'stonecutter', 'brickmaker', 'claydigger', 'woodcutter', 'stonecutter'];
   function populateCity() {
-    if (!plot) { setHint('Сначала найди место для города: <kbd>K</kbd>'); sfxDeny(); return; }
+    if (!plot) { setHint('Сначала найди площадку для города: <kbd>K</kbd>'); sfxDeny(); return; }
     if (plot.populated) { setHint('Этот город уже заселён. Нажми <kbd>K</kbd> для нового места'); sfxDeny(); return; }
-    if (countStructInPlot('hut') < 1) {
-      setHint('Для заселения нужна <b>изба</b> из брёвен: открой крафт <kbd>C</kbd>, скрафти избу и поставь её (<kbd>ЛКМ</kbd>) на площадке');
+    if (!hasCentralHut(plot)) {
+      setHint('Без <b>центральной избы</b> это не город: скрафти избу из 6 брёвен (<kbd>C</kbd>) и поставь её в центре площадки (<kbd>ЛКМ</kbd>)');
+      sfxDeny(); return;
+    }
+    if (countStructInPlot('warehouse', plot) < 1) {
+      setHint('Сначала построй <b>склад</b>: жители будут нести туда брёвна и кирпичи, а ты сможешь забрать их клавишей <kbd>T</kbd>');
       sfxDeny(); return;
     }
     plot.populated = true;
-    const count = 6 + Math.min(6, countPlotBlocks());
+    const count = 8 + Math.min(6, countStructInPlot('hut', plot) * 2);
     for (let i = 0; i < count; i++) {
-      const a = rnd() * TAU, d = rnd() * (plot.r - 1.2);
+      const a = rnd() * TAU, d = rnd() * 20;
       citizens.push({
         x: plot.x + Math.cos(a) * d,
         z: plot.z + Math.sin(a) * d,
@@ -1267,7 +1436,8 @@
         role: ROLES[i % ROLES.length],
         home: plot,
         target: null,
-        work: 0
+        work: 0,
+        carry: null
       });
     }
     cities++;
@@ -1276,7 +1446,7 @@
     welfare = Math.max(welfare, 12);
     threatCooldown = 34;
     sfxPopulate();
-    setHint('Город №' + plot.number + ' заселён! ' + count + ' жителей идут работать. Построй <b>склад</b>, чтобы ресурсы шли в инвентарь', 8);
+    setHint('Город №' + plot.number + ' заселён! Жители рубят деревья → брёвна, дробят камни и глину → кирпичи и несут на склад (<kbd>T</kbd>)', 8);
     logEvent('Заселён город №' + plot.number + ': +' + count + ' жителей', 'good');
     updateUI();
     if (cities >= GOAL_CITIES && !winShown) {
@@ -1289,7 +1459,7 @@
 
   // --- Ввод ---
   const keys = new Set();
-  const BLOCK_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyV', 'KeyF', 'KeyC', 'KeyE', 'KeyK', 'KeyG']);
+  const BLOCK_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyV', 'KeyF', 'KeyC', 'KeyE', 'KeyT', 'KeyK', 'KeyG']);
   window.addEventListener('keydown', e => {
     if (BLOCK_CODES.has(e.code)) e.preventDefault();
     if (e.repeat) return;
@@ -1304,8 +1474,16 @@
       if (e.code === 'KeyC' || e.code === 'Escape') closeCraft();
       return;
     }
+    if (warehouseOpen) {
+      if (e.code === 'KeyT' || e.code === 'Escape') closeWarehouse();
+      return;
+    }
     keys.add(e.code);
-    if (e.code === 'KeyE') openShop();
+    if (e.code === 'KeyE') {
+      if (nearestWarehouse()) openWarehouse();
+      else openShop();
+    }
+    else if (e.code === 'KeyT') openWarehouse();
     else if (e.code === 'KeyC') openCraft();
     else if (e.code === 'KeyK') findPlot();
     else if (e.code === 'KeyG') populateCity();
@@ -1323,7 +1501,7 @@
   window.addEventListener('keyup', e => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
   window.addEventListener('wheel', e => {
-    if (!started || shopOpen || craftOpen) return;
+    if (!started || shopOpen || craftOpen || warehouseOpen) return;
     const items = HOTBAR_KEYS.filter(k => inventory[k] > 0 || RES[k].place);
     if (!items.length) return;
     let i = items.indexOf(selected);
@@ -1337,12 +1515,12 @@
     }
   }
   document.addEventListener('mousemove', e => {
-    if (document.pointerLockElement !== canvas || !started || shopOpen || craftOpen) return;
+    if (document.pointerLockElement !== canvas || !started || shopOpen || craftOpen || warehouseOpen) return;
     player.yaw = wrap(player.yaw + e.movementX * 0.0024);
     player.pitch = clamp(player.pitch - e.movementY * 0.002, -0.62, 0.42);
   });
   canvas.addEventListener('mousedown', e => {
-    if (!started || shopOpen || craftOpen) return;
+    if (!started || shopOpen || craftOpen || warehouseOpen) return;
     if (document.pointerLockElement !== canvas) lockMouse();
     if (e.button === 0) placeBlock();
     else if (e.button === 2) removeBlock();
@@ -1375,7 +1553,7 @@
     Object.assign(inventory, { plank: 5, log: 5, brick: 3 });
     selected = 'plank';
     plot = null; plots = []; buildings.clear(); citizens = [];
-    cityStock = {}; welfare = 0; sick = 0; stockTimer = 0; incomeTimer = 0;
+    cityStock = {}; unstored = {}; welfare = 0; sick = 0; stockTimer = 0;
     fires = []; threats = []; animals = []; saplings = []; buildSites = [];
     threatCooldown = 38; activeDanger = null; shake = 0; eventLog = [];
     $('events').innerHTML = '';
@@ -1484,10 +1662,18 @@
     if (RES[selected].place === 'struct') {
       buildSites = buildSites.filter(s => s.type !== selected);
       logEvent('Построено: ' + RES[selected].name, 'good');
-      if (selected === 'hut' && plot && !plot.populated && inRadius((t.gx + 0.5) * CELL, (t.gz + 0.5) * CELL, plot)) {
-        setHint('Изба стоит на площадке! Нажми <kbd>G</kbd>, чтобы заселить город', 6);
+      const px = (t.gx + 0.5) * CELL, pz = (t.gz + 0.5) * CELL;
+      if (selected === 'hut' && plot && Math.hypot(px - plot.x, pz - plot.z) <= 4.5) {
+        plot.centralHut = gkey(t.gx, t.gz, t.lv);
+        setHint('Центральная изба на месте! Теперь построй <b>склад</b> рядом (<kbd>C</kbd>) и засели город (<kbd>G</kbd>)', 7);
       }
-      if (selected === 'warehouse') setHint('Склад построен — жители начнут приносить ресурсы в инвентарь', 6);
+      if (selected === 'warehouse') {
+        if (sumObj(unstored) > 0) {
+          for (const [k, n] of Object.entries(unstored)) addStock(k, n);
+          unstored = {};
+        }
+        setHint('Склад построен — жители несут сюда брёвна и кирпичи. Подойди и нажми <kbd>T</kbd>, чтобы забрать', 7);
+      }
       if (selected === 'hospital') setHint('Больница построена — лечение −10 больных в секунду', 6);
     }
     updateUI();
@@ -1503,6 +1689,7 @@
         if (lv < t.lv && buildings.has(gkey(t.gx, t.gz, lv + 1))) break;
         buildings.delete(k);
         inventory[b.type]++;
+        if (gkey(b.gx, b.gz, b.lv) === plot?.centralHut) plot.centralHut = null;
         sfxPlace();
         updateUI();
         return;
@@ -1527,13 +1714,13 @@
     for (const o of rocks) consider(o, 'rock', o.size + 0.3);
     if (best) {
       if (best.kind === 'tree') {
-        trees.splice(trees.indexOf(best.o), 1);
+        harvestTree(best.o);
         inventory.log += 3;
         saplings.push({ x: best.o.x, z: best.o.z, grow: 0 });
         setHint('Срублено дерево: +3 бревна (на этом месте вырастет новое)');
         logEvent('Добыто: брёвна ×3', '');
       } else {
-        rocks.splice(rocks.indexOf(best.o), 1);
+        harvestRock(best.o);
         inventory.stone += 2; inventory.clay += 1;
         setHint('Разбит камень: +2 камня, +1 глина');
         logEvent('Добыто: камень ×2, глина ×1', '');
@@ -1642,47 +1829,57 @@
     const workMult = (0.6 + welfare / 100 * 0.9) * (1 + Math.min(8, inventory.tool) * 0.12) * (hasStructure('forge') ? 1.2 : 1);
     const popPlot = plots.find(p => p.populated);
 
-    // Благосостояние и рост площадки
+    // Благосостояние и жилая зона вокруг центральной избы (площадка всегда 1000×1000 блоков)
     welfare += (computeWelfare() - welfare) * (1 - Math.exp(-dt * 0.8));
     for (const p of plots) {
       if (!p.populated) continue;
-      const targetR = 6.1 + welfare / 100 * 5.4;
-      p.r += (targetR - p.r) * (1 - Math.exp(-dt * 0.25));
+      p.coreR = 18 + welfare * 0.14;
     }
 
-    // Труд жителей
+    const whOf = p => [...buildings.values()].find(b => b.type === 'warehouse' && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, p));
+    const doCarry = (c, home, res, amount) => {
+      c.targetDone = false;
+      const wh = whOf(home);
+      if (wh) {
+        const tx = (wh.gx + 0.5) * CELL, tz = (wh.gz + 0.5) * CELL;
+        c.target = { x: tx, z: tz, kind: 'deposit', ref: wh, carry: { res, amount } };
+      } else {
+        c.target = { x: home.x, z: home.z, kind: 'deposit', carry: { res, amount } };
+      }
+    };
+
+    // Труд жителей: деревья → брёвна, камни и глина → кирпичи, всё несут на склад
     for (const c of citizens) {
       const home = c.home || popPlot || plots[0];
       if (!home) continue;
-      const bound = home.r + 12;
+      const bound = home.coreR + 45;
       if (Math.hypot(c.x - home.x, c.z - home.z) > bound) {
         walkToward(c, home.x, home.z, dt, 1.4);
         continue;
       }
-      // Выбор цели
       if (!c.target || c.targetDone) {
         c.target = null; c.targetDone = false;
-        if (c.role === 'wood') {
-          const tree = findNearest(trees, c.x, c.z, 20);
-          if (tree) c.target = { x: tree.x, z: tree.z, kind: 'tree', ref: tree };
-        } else if (c.role === 'miner') {
-          const rock = findNearest(rocks, c.x, c.z, 20);
-          if (rock) c.target = { x: rock.x, z: rock.z, kind: 'rock', ref: rock };
-          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'dig' };
-        } else if (c.role === 'builder') {
-          const site = buildSites[0];
-          if (site) c.target = { x: (site.gx + 0.5) * CELL, z: (site.gz + 0.5) * CELL, kind: 'build', ref: site };
-          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'rest' };
-        } else if (c.role === 'farmer') {
-          const g = [...buildings.values()].find(b => b.type === 'garden' && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, home));
-          if (g) c.target = { x: (g.gx + 0.5) * CELL, z: (g.gz + 0.5) * CELL, kind: 'garden' };
-          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'dig' };
-        } else if (c.role === 'herder') {
-          const b = [...buildings.values()].find(b => b.type === 'barn' && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, home));
-          if (b) c.target = { x: (b.gx + 0.5) * CELL, z: (b.gz + 0.5) * CELL, kind: 'barn' };
-          else c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'wander' };
+        const hubR = home.coreR + 18;
+        const randHub = () => {
+          const a = rnd() * TAU, d = rnd() * hubR;
+          return { x: home.x + Math.cos(a) * d, z: home.z + Math.sin(a) * d };
+        };
+        if (c.role === 'woodcutter') {
+          const tree = findNearest(trees, c.x, c.z, hubR + 20);
+          if (tree && Math.hypot(tree.x - home.x, tree.z - home.z) < hubR + 30) {
+            c.target = { x: tree.x, z: tree.z, kind: 'tree', ref: tree };
+          } else {
+            const pt = randHub(); c.target = { x: pt.x, z: pt.z, kind: 'plant' };
+          }
+        } else if (c.role === 'stonecutter' || c.role === 'brickmaker') {
+          const rock = findNearest(rocks, c.x, c.z, hubR + 20);
+          if (rock && Math.hypot(rock.x - home.x, rock.z - home.z) < hubR + 30) {
+            c.target = { x: rock.x, z: rock.z, kind: 'rock', ref: rock };
+          } else {
+            const pt = randHub(); c.target = { x: pt.x, z: pt.z, kind: 'digclay' };
+          }
         } else {
-          c.target = { x: home.x + (rnd() - 0.5) * home.r, z: home.z + (rnd() - 0.5) * home.r, kind: 'dig' };
+          const pt = randHub(); c.target = { x: pt.x, z: pt.z, kind: 'digclay' };
         }
       }
       const tg = c.target;
@@ -1691,39 +1888,39 @@
       if (c.work < 2.1) continue;
       c.work = 0; c.targetDone = true;
       if (tg.kind === 'tree') {
-        const i = trees.indexOf(tg.ref);
-        if (i >= 0) {
-          trees.splice(i, 1);
-          addStock('log', 3);
-          if (hasStructure('warehouse')) addStock('plank', 1);
-          saplings.push({ x: tg.ref.x, z: tg.ref.z, grow: 0 });
+        if (trees.includes(tg.ref)) {
+          const tx = tg.ref.x, tz = tg.ref.z;
+          harvestTree(tg.ref);
+          saplings.push({ x: tx, z: tz, grow: 0 });
+          // Дерево → брёвна (часть распиливается на доски)
+          if (rnd() < 0.35) doCarry(c, home, 'plank', 2);
+          else doCarry(c, home, 'log', 3);
         }
       } else if (tg.kind === 'rock') {
-        const i = rocks.indexOf(tg.ref);
-        if (i >= 0) {
-          rocks.splice(i, 1);
-          addStock('stone', 2); addStock('clay', 1);
+        if (rocks.includes(tg.ref)) {
+          harvestRock(tg.ref);
+          // Камень → кирпичи (дробление) + немного камня
+          if (rnd() < 0.75) doCarry(c, home, 'brick', 2);
+          else doCarry(c, home, 'stone', 2);
         }
-      } else if (tg.kind === 'garden') addStock('food', 1 + (welfare > 60 ? 1 : 0));
-      else if (tg.kind === 'barn') addStock('meat', 1);
-      else if (tg.kind === 'build') {
-        tg.ref.progress += 0.34 * workMult;
-        if (tg.ref.progress >= 1) {
-          const s = tg.ref;
-          buildings.set(gkey(s.gx, s.gz, 0), { gx: s.gx, gz: s.gz, lv: 0, type: s.type });
-          buildSites.splice(buildSites.indexOf(s), 1);
-          sfxPlace();
-          logEvent('Жители сами построили: ' + RES[s.type].name, 'good');
-        }
-      } else if (tg.kind === 'dig') {
-        if (rnd() < 0.5) addStock('clay', 1); else addStock('sand', 1);
-        if (hasStructure('quarry')) addStock('stone', 1);
+      } else if (tg.kind === 'plant') {
+        const a = rnd() * TAU, d = 18 + rnd() * (home.coreR + 26);
+        const x = home.x + Math.cos(a) * d, z = home.z + Math.sin(a) * d;
+        extraTrees.push({ x, z, h: 3.6 + rnd() * 2.2, r: 0.33, seed: rnd() * 100 });
+        if (nearChunkKey === Math.floor(player.x / CHUNK_M) + ',' + Math.floor(player.z / CHUNK_M)) trees.push(extraTrees[extraTrees.length - 1]);
+      } else if (tg.kind === 'digclay') {
+        // Глина → кирпичи (обжиг), иногда сырая глина
+        if (rnd() < 0.7) doCarry(c, home, 'brick', 1);
+        else doCarry(c, home, 'clay', 1);
+      } else if (tg.kind === 'deposit' && tg.carry) {
+        addStock(tg.carry.res, tg.carry.amount);
+        if (rnd() < 0.1) logEvent('Житель принёс на склад: ' + RES[tg.carry.res].name + ' ×' + tg.carry.amount, '');
       }
     }
 
     // Жители сами закладывают недостающие постройки (медленно)
     if (popPlot && buildSites.length < 2 && citizens.length >= 4) {
-      const wish = ['warehouse', 'hut', 'garden', 'barn', 'quarry', 'forge', 'hospital'];
+      const wish = ['hut', 'garden', 'barn', 'quarry', 'forge', 'hospital'];
       for (const type of wish) {
         if (buildSites.some(s => s.type === type) || structInPlot(type, popPlot) > 0) continue;
         const cell = freeCellInPlot(popPlot);
@@ -1731,17 +1928,18 @@
       }
     }
 
-    // Саженцы и выращивание деревьев
+    // Саженцы и выращивание деревьев прямо на площадке города
     for (let i = saplings.length - 1; i >= 0; i--) {
       saplings[i].grow += dt * (0.07 + welfare * 0.0012);
       if (saplings[i].grow >= 1) {
         const s = saplings[i];
-        trees.push({ x: s.x, z: s.z, h: 3.6 + rnd() * 2.0, r: 0.34, seed: rnd() * 100 });
+        extraTrees.push({ x: s.x, z: s.z, h: 3.6 + rnd() * 2.0, r: 0.34, seed: rnd() * 100 });
+        if (nearChunkKey === Math.floor(player.x / CHUNK_M) + ',' + Math.floor(player.z / CHUNK_M)) trees.push(extraTrees[extraTrees.length - 1]);
         saplings.splice(i, 1);
       }
     }
-    if (citizens.length && trees.length < 55 && rnd() < dt * (0.08 + welfare * 0.002)) {
-      const p = popPlot || plots[0], a = rnd() * TAU, d = p.r + 2 + rnd() * 8;
+    if (citizens.length && extraTrees.length < 90 && rnd() < dt * (0.12 + welfare * 0.003)) {
+      const p = popPlot || plots[0], a = rnd() * TAU, d = 18 + rnd() * (p.coreR + 26);
       saplings.push({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, grow: 0 });
     }
 
@@ -1749,7 +1947,7 @@
     const barn = [...buildings.values()].find(b => b.type === 'barn' && popPlot && inRadius((b.gx + 0.5) * CELL, (b.gz + 0.5) * CELL, popPlot));
     const animalCap = barn ? 10 : (welfare > 25 ? 4 : 0);
     if (popPlot && animals.length < animalCap && rnd() < dt * (barn ? 0.35 : 0.08)) {
-      const a = rnd() * TAU, d = rnd() * (popPlot.r - 1);
+      const a = rnd() * TAU, d = rnd() * popPlot.coreR;
       animals.push({ x: popPlot.x + Math.cos(a) * d, z: popPlot.z + Math.sin(a) * d, angle: rnd() * TAU, phase: rnd() * TAU, timer: 6 });
       logEvent('Жители завели скот', 'good');
     }
@@ -1757,23 +1955,14 @@
       an.angle += dt * 0.35;
       an.x += Math.sin(an.angle) * 0.3 * dt;
       an.z += Math.cos(an.angle) * 0.3 * dt;
-      if (popPlot && Math.hypot(an.x - popPlot.x, an.z - popPlot.z) > popPlot.r - 0.6) an.angle += Math.PI;
+      if (popPlot && Math.hypot(an.x - popPlot.x, an.z - popPlot.z) > popPlot.coreR + 4) an.angle += Math.PI;
       an.timer -= dt;
       if (an.timer <= 0) { an.timer = barn ? 7 : 14; addStock('meat', 1); }
     }
 
-    // Склад: перенос ресурсов в инвентарь игрока, скорость зависит от благосостояния
-    if (hasStructure('warehouse')) {
-      stockTimer += dt * (0.45 + welfare / 100 * 1.7);
-      while (stockTimer >= 1 && stockTotal() > 0) {
-        const keys = Object.keys(cityStock).filter(k => cityStock[k] > 0);
-        const k = keys[Math.floor(rnd() * keys.length)];
-        cityStock[k]--; inventory[k]++;
-        stockTimer--;
-        if (rnd() < 0.18) logEvent('Склад → инвентарь: ' + RES[k].name, 'good');
-      }
-    } else if (stockTotal() > 6 && hintTimer <= 0) {
-      setHint('Ресурсов накопилось ' + Math.floor(stockTotal()) + ', но без <b>склада</b> они не попадут в инвентарь — скрафти склад (<kbd>C</kbd>)', 4);
+    // Склад: ресурсы ждут игрока, пока он не подойдёт и не заберёт их (T)
+    if (sumObj(unstored) > 6 && hintTimer <= 0 && !hasStructure('warehouse')) {
+      setHint('У центральной избы накопилось ' + Math.floor(sumObj(unstored)) + ' ресурсов — построй <b>склад</b> (<kbd>C</kbd>), чтобы забрать их', 4);
     }
 
     // Доход монетами от благосостояния и жителей
@@ -1844,7 +2033,11 @@
 
   // --- Обновление ---
   function update(dt, t) {
-    if (!started || shopOpen || craftOpen) return;
+    if (!started || shopOpen || craftOpen || warehouseOpen) return;
+    if (Math.hypot(player.x - grassOriginX, player.z - grassOriginZ) > 4) {
+      buildGrass(Math.round(player.x / 6) * 6, Math.round(player.z / 6) * 6);
+    }
+    rebuildNearbyNature();
     if (hintTimer > 0) {
       hintTimer -= dt;
       if (hintTimer <= 0) defaultHint();
@@ -2004,23 +2197,33 @@
       ctx.beginPath(); ctx.ellipse(pr.x, pr.y, rx, ry, 0, 0, TAU); ctx.fill();
     }
     for (const p of plots) {
-      const pts = [];
-      for (let i = 0; i < 28; i++) {
-        const a = i / 28 * TAU;
-        pts.push([p.x + Math.cos(a) * p.r, 0.012, p.z + Math.sin(a) * p.r]);
+      const h = p.half || p.r;
+      // Границы площадки 1000×1000 блоков (рисуем только видимые отрезки)
+      const corners = [[p.x - h, 0.014, p.z - h], [p.x + h, 0.014, p.z - h],
+                       [p.x + h, 0.014, p.z + h], [p.x - h, 0.014, p.z + h]];
+      ctx.strokeStyle = p.populated ? 'rgba(206,156,48,0.9)' : 'rgba(120,168,72,0.95)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const a = projectPoint(...corners[i]), b = projectPoint(...corners[(i + 1) % 4]);
+        if (!a || !b) continue;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
-      drawWorldPoly(pts, p.populated ? 'rgba(232,205,135,0.55)' : 'rgba(224,194,126,0.55)',
-        p.populated ? 'rgba(206,156,48,0.9)' : 'rgba(120,168,72,0.95)', 3);
-      // Сетка под застройку
-      ctx.strokeStyle = 'rgba(120,90,50,0.22)'; ctx.lineWidth = 1;
-      const g0x = Math.floor((p.x - p.r) / CELL), g1x = Math.ceil((p.x + p.r) / CELL);
-      const g0z = Math.floor((p.z - p.r) / CELL), g1z = Math.ceil((p.z + p.r) / CELL);
-      for (let gx = g0x; gx <= g1x; gx++) {
-        for (let gz = g0z; gz <= g1z; gz++) {
-          const x0 = gx * CELL, z0 = gz * CELL;
-          if (Math.hypot(x0 + CELL / 2 - p.x, z0 + CELL / 2 - p.z) > p.r - 0.45) continue;
-          drawWorldPoly([[x0, 0.015, z0], [x0 + CELL, 0.015, z0], [x0 + CELL, 0.015, z0 + CELL], [x0, 0.015, z0 + CELL]],
-            'rgba(255,240,200,0.08)', 'rgba(125,94,56,0.25)', 1);
+      // Сетка под застройку только в видимой части площадки
+      const rad = 36;
+      const x0 = Math.max(p.x - h, player.x - rad), x1 = Math.min(p.x + h, player.x + rad);
+      const z0 = Math.max(p.z - h, player.z - rad), z1 = Math.min(p.z + h, player.z + rad);
+      if (x1 <= x0 || z1 <= z0) continue;
+      ctx.strokeStyle = 'rgba(125,94,56,0.24)'; ctx.lineWidth = 1;
+      for (let gx = Math.floor(x0 / CELL); gx <= Math.ceil(x1 / CELL); gx++) {
+        for (let gz = Math.floor(z0 / CELL); gz <= Math.ceil(z1 / CELL); gz++) {
+          const ax = gx * CELL, az = gz * CELL;
+          if (ax < p.x - h || ax + CELL > p.x + h || az < p.z - h || az + CELL > p.z + h) continue;
+          const vx = ax + CELL / 2 - player.x, vz = az + CELL / 2 - player.z;
+          const fwd = vx * sinY + vz * cosY;
+          if (fwd < 0.4 || fwd > rad) continue;
+          if (Math.abs(vx * cosY - vz * sinY) > fwd * 1.6 + 2) continue;
+          drawWorldPoly([[ax, 0.015, az], [ax + CELL, 0.015, az], [ax + CELL, 0.015, az + CELL], [ax, 0.015, az + CELL]],
+            'rgba(255,240,200,0.06)', 'rgba(125,94,56,0.24)', 1);
         }
       }
     }
@@ -2042,7 +2245,9 @@
       const dx = tuft.x - player.x, dz = tuft.z - player.z;
       const d2 = dx * dx + dz * dz;
       if (d2 > MAX_DIST * MAX_DIST || d2 < 0.02) continue;
-      if (plots.some(p => Math.hypot(tuft.x - p.x, tuft.z - p.z) < p.r - 0.15)) continue;
+      // Трава не растёт только на самих постройках, а внутри площадки растёт вместе с деревьями
+      if (plots.some(p => inRadius(tuft.x, tuft.z, p) &&
+          buildings.has(gkey(Math.floor(tuft.x / CELL), Math.floor(tuft.z / CELL), 0)))) continue;
       const fwd = dx * sinY + dz * cosY;
       if (fwd < 0.18) continue;
       const side = dx * cosY - dz * sinY;
@@ -2289,7 +2494,8 @@
   }
 
   function drawPlotProps(p, t) {
-    const { x, z, r } = p;
+    const { x, z } = p;
+    const r = p.coreR || 12; // метки центральной зоны, не границы 900 м
     const d = Math.hypot(x - player.x, z - player.z);
     if (d > MAX_DIST + 5) return;
     const fog = clamp((d - 9) / 32, 0, 0.6);
@@ -2484,7 +2690,10 @@
     if (!t) { return; }
     if (inventory[selected] <= 0) { text = 'Нет материала — магазин (E)'; color = '#ffc4b4'; }
     else if (buildings.has(gkey(t.gx, t.gz, t.lv))) { text = 'Место занято'; color = '#ffc4b4'; }
-    else if (plot && !plot.populated && !inPlotCell(t)) { text = 'Вне площадки города'; color = '#ffe0a3'; }
+    else if (plot && !plot.populated && !inPlotCell(t)) { text = 'Вне площадки 1000×1000'; color = '#ffe0a3'; }
+    else if (plot && !plot.populated && selected === 'hut' && Math.hypot((t.gx + 0.5) * CELL - plot.x, (t.gz + 0.5) * CELL - plot.z) <= 4.5) {
+      text = 'Центральная изба — центр города'; color = '#d9f5be';
+    }
     else if (plot && !plot.populated) { text = 'В площадке — можно строить'; color = '#d9f5be'; }
     else { text = 'Поставить блок'; color = '#e9f6d8'; }
     ctx.font = 'bold 12px "Trebuchet MS", Verdana, sans-serif';
@@ -2584,6 +2793,7 @@
     render(now / 1000);
     requestAnimationFrame(loop);
   }
+  generateNature();
   buildShop();
   updateUI();
   requestAnimationFrame(loop);
